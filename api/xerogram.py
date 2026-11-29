@@ -547,10 +547,7 @@ def xerogram():
             pending = load(key, binding, "verify") if code else None
             if pending and pending["username"].casefold() != username.casefold():
                 pending = None
-            context = pending.get("context") if pending else None
-            password = field(body, "password", 512, optional=bool(code))
-            if code and not context and not password:
-                raise Failure("VERIFY_EXPIRED", 409)
+            password = field(body, "password", 512)
             cl = client(pending["settings"] if pending else None)
             existing = [(slot, load(key, binding, slot)) for slot in SLOTS]
             slot = next((s for s, r in existing if r and (r["user"]["username"] or "").lower() == username.lower()), None)
@@ -561,50 +558,26 @@ def xerogram():
             g.xerogram_login_trail = []
             g.xerogram_caa_outcomes = []
             try:
-                if context:
-                    accepted = cl._login_with_bloks_two_factor(code, context, ig.TwoFactorRequired())
-                else:
-                    accepted = cl.login(username, password, verification_code=code)
+                accepted = cl.login(username, password, verification_code=code)
                 g.xerogram_upstream_status = getattr(cl.last_response, "status_code", None)
                 if not accepted:
                     raise Failure("VERIFY_REJECTED" if code else "LOGIN_FAILED", 401)
-            except (ig.TwoFactorRequired, ig.ClientNeedsUpgradeError) as error:
+            except ig.TwoFactorRequired as error:
                 record_login_error(error)
-                source = {name: value for name, value in vars(error).items()
-                          if name != "caa_initial_outcome"}
-                identifier = cl._extract_two_step_verification_context(source)
-                if not identifier:
-                    outcomes = list(reversed(g.xerogram_caa_outcomes))
-                    initial = getattr(error, "caa_initial_outcome", None)
-                    if isinstance(initial, dict):
-                        outcomes.append(initial)
-                    for outcome in outcomes:
-                        identifier = caa_verification_context(cl, outcome)
-                        if identifier:
-                            source = outcome
-                            break
-                if isinstance(error, ig.ClientNeedsUpgradeError) and not (context or identifier):
-                    raise Failure("IG_CLIENT_UPGRADE", 409) from None
-                context = context or ({
-                    "two_step_verification_context": identifier,
-                    "sms_two_factor_on": cl._login_response_bool(source, "sms_two_factor_on"),
-                    "totp_two_factor_on": cl._login_response_bool(source, "totp_two_factor_on"),
-                } if identifier else None)
                 g.xerogram_result = "VERIFY_REJECTED" if code else "TWO_FACTOR"
-                response = jsonify(error=g.xerogram_result, passwordRequired=not bool(context))
+                response = jsonify(error=g.xerogram_result, passwordRequired=True)
                 response.status_code = 409
-                if pending and pending.get("context") == context:
-                    return response
                 try:
                     return set_session(response, key, binding, "verify", {
-                        "username": username, "settings": cl.get_settings(), "context": context,
+                        "username": username, "settings": cl.get_settings(),
                     }, 300)
                 except Failure as failure:
                     if failure.code != "SESSION_SIZE":
                         raise
-                    g.xerogram_login_stage = "verification_session"
-                    g.xerogram_error_type = failure.code
-                    return jsonify(error=g.xerogram_result, passwordRequired=True), 409
+                    return response
+            except ig.ClientNeedsUpgradeError as error:
+                record_login_error(error)
+                raise Failure("IG_CLIENT_UPGRADE", 409) from None
             finally:
                 outcomes = g.pop("xerogram_caa_outcomes")
                 try:

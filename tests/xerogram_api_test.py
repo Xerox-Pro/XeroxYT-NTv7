@@ -74,26 +74,20 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.headers.get("Retry-After"), "60")
 
-    def test_two_factor_continues_without_password_or_restarting_login(self):
-        initial = x.client()
-        restored = x.client()
-        challenge = x.ig.TwoFactorRequired(
-            "verification required", two_step_verification_context="example-context",
-            sms_two_factor_on=True,
-        )
+    def test_two_factor_uses_standard_login_with_password_and_code(self):
+        initial, restored = x.client(), x.client()
+        challenge = x.ig.TwoFactorRequired("verification required")
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(
             x, "client", side_effect=[initial, restored]
         ) as factory, patch.object(initial, "login", side_effect=challenge):
             response = self.post("login", username="test", password="sample-password")
-            self.assertEqual(response.json, {"error": "TWO_FACTOR", "passwordRequired": False})
-            with patch.object(restored, "_login_with_bloks_two_factor", return_value=True) as verify, patch.object(
-                type(restored), "user_id", new_callable=PropertyMock,
-                return_value=11,
-            ), patch.object(restored, "login") as login:
-                response = self.post("login", username="test", code="123456")
+            self.assertEqual(response.json, {"error": "TWO_FACTOR", "passwordRequired": True})
+            with patch.object(restored, "login", return_value=True) as login, patch.object(
+                type(restored), "user_id", new_callable=PropertyMock, return_value=11,
+            ):
+                response = self.post("login", username="test", password="sample-password", code="123456")
             self.assertEqual(response.json, {"slot": "a"})
-            self.assertEqual(verify.call_args.args[1]["two_step_verification_context"], "example-context")
-            login.assert_not_called()
+            login.assert_called_once_with("test", "sample-password", verification_code="123456")
             self.assertIsNotNone(factory.call_args.args[0])
 
     def test_profile_verification_requests_code_and_submits_it_through_login(self):
@@ -155,20 +149,6 @@ class XerogramTest(unittest.TestCase):
         self.assertIn("caa_fallback=True caa_initial_http=200", entry)
         self.assertIn("steps=caa_credentials:200,legacy_credentials:400", entry)
         self.assertNotIn("private", entry)
-
-    def test_preserved_caa_context_offers_verification_after_upgrade_error(self):
-        instance = x.client()
-        error = x.ig.ClientNeedsUpgradeError(response=Mock(status_code=400))
-        outcome = {"result": {"layout": {"bloks_payload": {"action": "private action"}}}}
-        error.caa_initial_outcome = outcome
-        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(
-            x, "client", return_value=instance
-        ), patch.object(instance, "login", side_effect=error), patch.object(
-            instance, "bloks_extract_two_step_verification_context", return_value="private-context"
-        ):
-            response = self.post("login", username="test", password="example-password")
-        self.assertEqual(response.json, {"error": "TWO_FACTOR", "passwordRequired": False})
-        self.assertNotIn("private-context", response.get_data(as_text=True))
 
     def test_upgrade_rejection_is_not_reported_as_connection_failure(self):
         instance = x.client()
