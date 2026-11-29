@@ -45,6 +45,15 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("status").json, {"accounts": []})
             self.assertEqual(self.post("feed", slot="a").status_code, 401)
 
+    def test_fresh_login_matches_stock_instagram_client(self):
+        stock = x.Client()
+        actual = x.client()
+        for key in ("device_settings", "locale", "country", "country_code", "timezone_offset",
+                    "request_timeout", "session_retry_total", "push_disabled"):
+            self.assertEqual(getattr(actual, key), getattr(stock, key), key)
+        self.assertIs(x.XerogramClient.login_flow, x.Client.login_flow)
+        self.assertFalse(actual.with_challenge_flow)
+
     def test_login_keeps_password_and_session_settings_out_of_response(self):
         client = Mock()
         client.login.return_value = True

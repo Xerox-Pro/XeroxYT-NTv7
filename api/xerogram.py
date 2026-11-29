@@ -171,10 +171,6 @@ class XerogramClient(Client):
             outcomes.append(outcome)
         return outcome
 
-    def login_flow(self):
-        # Authentication already completed. Load tray and timeline independently
-        # so a content endpoint failure cannot discard an authenticated session.
-        return True
 
 
 def require_login_code(_username, _choice):
@@ -185,10 +181,9 @@ def require_login_code(_username, _choice):
 
 
 def client(settings=None):
-    settings = settings or {"locale": "ja_JP", "country": "JP", "country_code": 81,
-                            "timezone_offset": 32400, "timezone_name": "Asia/Tokyo"}
-    instance = XerogramClient(settings=settings, logger=logger, request_timeout=0, public_request_retries_count=0,
-                      session_retry_total=0, with_challenge_flow=False, push_disabled=True)
+    # Match the working local API's default app profile and login flow.
+    # The web service handles verification explicitly and silences upstream logs.
+    instance = XerogramClient(settings=settings, logger=logger, with_challenge_flow=False)
     instance.challenge_code_handler = require_login_code
     instance.private.trust_env = False
     instance.public.trust_env = False
