@@ -2,7 +2,7 @@ import CompactError from './CompactError';
 import {useDeviceProfile} from '../lib/deviceProfile';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import PlaybackSettings from './PlaybackSettings';
-import {usePlayerPreferences,videoEffectsStyle} from '../lib/playerPreferences';
+import {usePlayerPreferences,videoEffectsStyle,updatePlayerPreferences} from '../lib/playerPreferences';
 import {readPlaybackPosition,savePlaybackPosition} from '../lib/playbackPosition.mjs';
 import {useSleepTimer,consumeEndTimer} from '../hooks/useSleepTimer';
 import PlaylistQueuePanel from './PlaylistQueuePanel';
@@ -29,6 +29,7 @@ import LiveChat from './LiveChat';
 import KeyboardShortcutsModal from './KeyboardShortcutsModal';
 
 import { loadPlayerApi } from '../lib/youtubePlayer';
+import {requestStreamUrl,nativePlayerCommand} from '../lib/streamPlayback.mjs';
 import ShortsShelf from './ShortsShelf';
 
 interface CommentItemProps {
@@ -146,6 +147,12 @@ export default function VideoPlayer({
   watchHistory = []
 }: VideoPlayerProps) {
   const playerPreferences=usePlayerPreferences();
+  const streaming=playerPreferences.mode==='stream';
+  const nativeVideoRef=useRef<HTMLVideoElement>(null);
+  const [streamSource,setStreamSource]=useState<{id:string;url:string;revision:number}|null>(null);
+  const [streamError,setStreamError]=useState('');
+  const [streamRevision,setStreamRevision]=useState(0);
+  const streamRequestId=useRef(0);
   const youtubeLinked=useYouTubeLinked();
   const commentProfile=useDeviceProfile();
   const [youtubeActionError,setYoutubeActionError]=useState('');
@@ -256,9 +263,10 @@ export default function VideoPlayer({
 
   // 動画を開いた時に毎回 key(params) を取得してプレイヤーを埋め込む
   useEffect(() => {
+    if(streaming)return;
     let isCurrent = true;
     const loadPlayer = async () => {
-      const id = requestedVideoId || 'videoseries';
+      const id = currentVideoIdRef.current || requestedVideoId || 'videoseries';
       const url = await getEduPlayerUrl(id, playlistId);
       if (isCurrent) {
         setIframeUrl(url);
@@ -268,7 +276,7 @@ export default function VideoPlayer({
     return () => {
       isCurrent = false;
     };
-  }, [requestedVideoId, playlistId]);
+  }, [requestedVideoId, playlistId, streaming]);
 
   // 再読み込みボタンのクールダウンカウントダウン
   useEffect(() => {
@@ -284,6 +292,7 @@ export default function VideoPlayer({
     if (refreshingIframe || cooldownSec > 0) return;
     setRefreshingIframe(true);
     setCooldownSec(15); // 15秒のクールダウンをセット
+    if(streaming){setStreamRevision(value=>value+1);setRefreshingIframe(false);return;}
     try {
       const id = videoId || 'videoseries';
       const url = await getEduPlayerUrl(id, playlistId);
@@ -402,6 +411,29 @@ export default function VideoPlayer({
   const isMutedRef = useRef<boolean>(isMuted);
   isMutedRef.current = isMuted;
   const playbackRateRef = useRef<number>(1);
+  const saveCurrentSample=()=>{const sample=savedSample.current;if(sample.received)savePlaybackPosition(sample.id,sample.time,sample.duration);};
+  // Request a URL only in streaming mode. Expired or failed links require an explicit retry.
+  useEffect(()=>{
+    saveCurrentSample();
+    playerTimeReceivedRef.current=false;
+    playerStateRef.current=2;setIsPlaying(false);
+    if(!streaming)return;
+    const id=videoId,controller=new AbortController(),request=++streamRequestId.current;
+    setStreamSource(null);setStreamError('');
+    requestStreamUrl(id,controller.signal).then(url=>{
+      if(!controller.signal.aborted&&request===streamRequestId.current)setStreamSource({id,url,revision:streamRevision});
+    }).catch(()=>{
+      if(!controller.signal.aborted&&request===streamRequestId.current)setStreamError('ストリーミングURLを取得できませんでした。再試行するか埋め込みを選択してください。');
+    });
+    return()=>controller.abort();
+  },[streaming,videoId,streamRevision]);
+  const recordNative=(media:HTMLVideoElement)=>{
+    if(!Number.isFinite(media.currentTime))return;
+    currentTimeRef.current=media.currentTime;playerTimeReceivedRef.current=true;
+    if(Number.isFinite(media.duration))durationRef.current=media.duration;
+    savedSample.current={id:videoId,time:media.currentTime,duration:durationRef.current,received:true};
+  };
+  const choosePlayer=(mode:'embed'|'stream')=>{saveCurrentSample();updatePlayerPreferences({mode});};
 
   // HUD オーバーレイ状態 (K, J, L などのキー操作フィードバック)
   interface HudState {
@@ -434,6 +466,7 @@ export default function VideoPlayer({
   const postPlayerCommand = useCallback((func: string, args: any[] = []) => {
     try {
       if(func==='playVideo')window.dispatchEvent(new CustomEvent('xerox-media-focus',{detail:'youtube'}));
+      if(nativeVideoRef.current){nativePlayerCommand(nativeVideoRef.current,func,args);return;}
       if (iframeRef.current && iframeRef.current.contentWindow) {
         iframeRef.current.contentWindow.postMessage(
           JSON.stringify({
@@ -514,17 +547,17 @@ export default function VideoPlayer({
   }, [isMini, isPlaying, postPlayerCommand]);
 
   useEffect(()=>{
-    if(!iframeUrl)return;
+    if(streaming||!iframeUrl)return;
     const sync=()=>{if(captionsEnabled){postPlayerCommand('loadModule',['captions']);postPlayerCommand('setOption',['captions','reload',true]);}else{postPlayerCommand('setOption',['captions','track',{}]);postPlayerCommand('unloadModule',['captions']);}};
     sync();const timers=[400,1200,2400].map(delay=>window.setTimeout(sync,delay));return()=>timers.forEach(clearTimeout);
-  },[captionsEnabled,iframeUrl,postPlayerCommand]);
+  },[captionsEnabled,iframeUrl,postPlayerCommand,streaming]);
   useEffect(()=>setCaptionsEnabled(false),[requestedVideoId]);
 
   useEffect(() => { isMutedRef.current = isMuted; postPlayerCommand(isMuted ? 'mute' : 'unMute'); }, [isMuted,postPlayerCommand]);
 
   // Load the public player API directly on this device.
   useEffect(() => {
-    if (!iframeUrl || !iframeRef.current) return;
+    if (streaming || !iframeUrl || !iframeRef.current) return;
     isMutedRef.current = readMuted();
     let cancelled = false;
     let poll: ReturnType<typeof setInterval> | undefined;
@@ -540,7 +573,7 @@ export default function VideoPlayer({
             if(captionsEnabledRef.current){postPlayerCommand('loadModule',['captions']);postPlayerCommand('setOption',['captions','reload',true]);}else{postPlayerCommand('setOption',['captions','track',{}]);postPlayerCommand('unloadModule',['captions']);}
             if (isMutedRef.current) player.mute();
             else player.unMute();
-            const saved=readPlaybackPosition(requestedVideoId);
+            const saved=readPlaybackPosition(currentVideoIdRef.current);
             if(saved>0)player.seekTo(saved,true);
             player.playVideo();
             poll = setInterval(() => {
@@ -566,7 +599,7 @@ export default function VideoPlayer({
       if (poll) clearInterval(poll);
       apiPlayerRef.current = null;
     };
-  }, [iframeUrl, updatePlayingVideo]);
+  }, [iframeUrl, updatePlayingVideo, streaming]);
 
   // YouTube IFrame API メッセージの受信 & 状態同期
   useEffect(() => {
@@ -1062,7 +1095,7 @@ export default function VideoPlayer({
     setYoutubeActionError('YouTubeへ投稿するにはマイページでGoogleアカウントを連携してください。');
   };
 
-  if (loading && !iframeUrl) {
+  if (loading && !iframeUrl && !streaming) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] gap-3 bg-white text-gray-900">
         <Loader2 className="w-10 h-10 text-red-600 animate-spin" />
@@ -1184,7 +1217,23 @@ export default function VideoPlayer({
           tabIndex={0}
           className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-xl border border-gray-200 relative max-h-[85vh] group outline-hidden focus:ring-2 focus:ring-blue-500/20"
         >
-          {iframeUrl ? (
+          {streaming ? (streamSource?.id===videoId&&streamSource.revision===streamRevision&&!streamError ? (
+            <video key={streamSource.id+':'+streamSource.revision} ref={nativeVideoRef} src={streamSource.url}
+              className="w-full h-full object-contain" style={videoEffectsStyle(playerPreferences)} controls playsInline autoPlay muted={isMuted} preload="metadata"
+              onLoadedMetadata={e=>{const media=e.currentTarget;const saved=readPlaybackPosition(videoId);if(saved>0&&saved<media.duration)media.currentTime=saved;media.volume=volumeRef.current/100;media.playbackRate=playbackRateRef.current;recordNative(media);}}
+              onTimeUpdate={e=>recordNative(e.currentTarget)} onSeeked={e=>recordNative(e.currentTarget)}
+              onPlay={()=>{playerStateRef.current=1;setIsPlaying(true);window.dispatchEvent(new CustomEvent('xerox-media-focus',{detail:'youtube'}));playbackResumeCallback.current();}}
+              onPause={e=>{recordNative(e.currentTarget);playerStateRef.current=2;setIsPlaying(false);}}
+              onEnded={e=>{recordNative(e.currentTarget);playerStateRef.current=0;setIsPlaying(false);playbackEndCallback.current();}}
+              onVolumeChange={e=>{volumeRef.current=e.currentTarget.volume*100;if(e.currentTarget.muted!==isMutedRef.current)setIsMuted(e.currentTarget.muted);}}
+              onRateChange={e=>{playbackRateRef.current=e.currentTarget.playbackRate;}}
+              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />
+          ) : <div className="w-full h-full flex flex-col items-center justify-center text-white gap-3 p-4 text-center">
+             {!streamError&&<Loader2 className="w-8 h-8 animate-spin text-red-500"/>}
+             <p role="status" className="text-sm">{streamError||'ストリーミングURLを取得中（360p）…'}</p>
+             {streamError&&<button type="button" className="rounded-full border border-white/50 px-4 py-2 text-sm" onClick={()=>{setStreamError('');setStreamRevision(value=>value+1);}}>再試行</button>}
+             <button type="button" className="rounded-full bg-white text-black px-4 py-2 text-sm" onClick={()=>choosePlayer('embed')}>埋め込みで再生</button>
+           </div>) : iframeUrl ? (
             <iframe
               ref={iframeRef}
               src={iframeUrl}
@@ -1447,9 +1496,10 @@ export default function VideoPlayer({
               </motion.button>
               <button
                 type="button"
-                aria-label={captionsEnabled ? '字幕をオフにする' : '字幕をオンにする'}
+                disabled={streaming}
+                aria-label={streaming?'字幕は埋め込みで利用できます':captionsEnabled ? '字幕をオフにする' : '字幕をオンにする'}
                 aria-pressed={captionsEnabled}
-                title={captionsEnabled ? '字幕オン' : '字幕オフ'}
+                title={streaming?'字幕は埋め込みで利用できます':captionsEnabled ? '字幕オン' : '字幕オフ'}
                 onClick={() => setCaptionsEnabled(value => !value)}
                 className={captionsEnabled ? "shrink-0 grid place-items-center rounded-full border p-2 bg-gray-900 text-white border-gray-900" : "shrink-0 grid place-items-center rounded-full border p-2 bg-gray-100 text-gray-800 border-gray-200"}
               >
