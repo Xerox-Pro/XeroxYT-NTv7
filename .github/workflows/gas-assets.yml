@@ -21,6 +21,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --test tests/player-settings.test.mjs tests/stream-playback.test.mjs
+      - run: npm run lint
       - run: npm run test:gas && npm run build:gas
       - name: Publish immutable assets, then release pointer
         shell: bash

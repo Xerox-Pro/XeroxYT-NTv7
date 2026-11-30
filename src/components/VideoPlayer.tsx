@@ -263,7 +263,7 @@ export default function VideoPlayer({
 
   // 動画を開いた時に毎回 key(params) を取得してプレイヤーを埋め込む
   useEffect(() => {
-    if(streaming)return;
+    if(streaming){setIframeUrl('');return;}
     let isCurrent = true;
     const loadPlayer = async () => {
       const id = currentVideoIdRef.current || requestedVideoId || 'videoseries';
@@ -415,9 +415,9 @@ export default function VideoPlayer({
   // Request a URL only in streaming mode. Expired or failed links require an explicit retry.
   useEffect(()=>{
     saveCurrentSample();
+    if(!streaming){setStreamSource(null);setStreamError('');return;}
     playerTimeReceivedRef.current=false;
     playerStateRef.current=2;setIsPlaying(false);
-    if(!streaming)return;
     const id=videoId,controller=new AbortController(),request=++streamRequestId.current;
     setStreamSource(null);setStreamError('');
     requestStreamUrl(id,controller.signal).then(url=>{
@@ -1219,7 +1219,7 @@ export default function VideoPlayer({
         >
           {streaming ? (streamSource?.id===videoId&&streamSource.revision===streamRevision&&!streamError ? (
             <video key={streamSource.id+':'+streamSource.revision} ref={nativeVideoRef} src={streamSource.url}
-              className="w-full h-full object-contain" style={videoEffectsStyle(playerPreferences)} controls playsInline autoPlay muted={isMuted} preload="metadata"
+              className="w-full h-full object-contain" style={videoEffectsStyle(playerPreferences)} controls playsInline autoPlay muted={isMuted} preload="metadata" controlsList="nodownload"
               onLoadedMetadata={e=>{const media=e.currentTarget;const saved=readPlaybackPosition(videoId);if(saved>0&&saved<media.duration)media.currentTime=saved;media.volume=volumeRef.current/100;media.playbackRate=playbackRateRef.current;recordNative(media);}}
               onTimeUpdate={e=>recordNative(e.currentTarget)} onSeeked={e=>recordNative(e.currentTarget)}
               onPlay={()=>{playerStateRef.current=1;setIsPlaying(true);window.dispatchEvent(new CustomEvent('xerox-media-focus',{detail:'youtube'}));playbackResumeCallback.current();}}
