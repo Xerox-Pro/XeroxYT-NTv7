@@ -15,6 +15,17 @@ test('player settings persist without ambient lighting, effects preserve playbac
   await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='30分').click());assert.ok(ui.readPlayerPreferences().sleepUntil>Date.now());assert.match(document.querySelector('.sleep-status').textContent,/30分/);
   await act(async()=>ui.updatePlayerPreferences({sleepUntil:Date.now()-1}));assert.equal(stops,2,'timer expiry pauses every mounted player, including a preloaded embed');
   await act(async()=>document.querySelector('[aria-label="再生設定を閉じる"]').click());assert.equal(document.querySelector('dialog'),null);assert.equal(document.activeElement.getAttribute('aria-label'),'再生設定を開く');
+  // GAS Shorts exposes the same persisted player preference as the watch page.
+  window.__XEROX_GAS_ASSETS__={};
+  await act(async()=>root.render(React.createElement(ui.Settings,{short:true})));
+  await act(async()=>document.querySelector('[aria-label="再生設定を開く"]').click());
+  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='ストリーミング（Piped・高画質）').click());
+  assert.equal(ui.readPlayerPreferences().mode,'stream');
+  const quality=document.querySelector('[aria-label="ショートの優先画質"]');assert.ok(quality);
+  await act(async()=>{quality.value='1080';quality.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});assert.equal(ui.readPlayerPreferences().quality,1080);
+  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='埋め込み（自動画質）').click());
+  assert.equal(ui.readPlayerPreferences().mode,'embed');delete window.__XEROX_GAS_ASSETS__;
+  await act(async()=>root.render(React.createElement(ui.Filters,{params:new URLSearchParams(),onApply:p=>result=p})));
   await act(async()=>document.querySelector('.search-filter-trigger').click());assert.equal(document.querySelectorAll('.search-filter-grid fieldset').length,5);
   for(const value of ['hour','playlist','over_twenty_mins','view_count'])await act(async()=>document.querySelector(`input[type=radio][value="${value}"]`).click());await act(async()=>document.querySelector('input[type=checkbox]').click());await act(async()=>[...document.querySelectorAll('.search-filter-panel footer button')].find(n=>n.textContent==='適用').click());
   assert.equal(result.get('upload_date'),'hour');assert.equal(result.get('type'),'playlist');assert.equal(result.get('duration'),'over_twenty_mins');assert.equal(result.get('sort'),'view_count');assert.equal(result.get('features'),'live');

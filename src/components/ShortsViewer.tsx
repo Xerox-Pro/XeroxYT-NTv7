@@ -1,7 +1,8 @@
 import VideoThumbnail from './VideoThumbnail';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import PlaybackSettings from './PlaybackSettings';
-import {usePlayerPreferences,videoEffectsStyle} from '../lib/playerPreferences';
+import {isGasPlayer,updatePlayerPreferences,usePlayerPreferences,videoEffectsStyle} from '../lib/playerPreferences';
+import {requestPiped,choosePiped,attachAudioSync} from '../lib/pipedPlayback.mjs';
 import {readPlaybackPosition,savePlaybackPosition} from '../lib/playbackPosition.mjs';
 import {useSleepTimer,consumeEndTimer} from '../hooks/useSleepTimer';
 import RichText from './RichText';
@@ -10,7 +11,7 @@ import CompactError from './CompactError';
 import { createPlaybackTracker, learnInteraction, rankCandidates } from '../lib/localRecommendations.mjs';
 import { loadShortsRanking } from '../lib/rankingClient.mjs';
 import { withShortsInterests } from '../lib/shortsInterests.mjs';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, ThumbsUp, MessageCircle, AlignLeft, X, ArrowLeft, Search, Share2, MoreVertical, Captions, Volume2, VolumeX, ChevronsDown } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -39,9 +40,10 @@ async function fetchShortsPage(url: string, signal: AbortSignal) {
   }
 }
 
-function ShortEmbed({ video, onRecord, onMetadata, onEnded, autoScroll, children, active, isSelected, captionsEnabled }: {
+type ShortPlayerProps = {
   video: Video; onRecord: (video: Video) => void; onMetadata: (video: Video) => void; onEnded: (id: string) => boolean; autoScroll: boolean; children?: ReactNode; active: boolean; isSelected: () => boolean; captionsEnabled: boolean;
-}) {
+};
+function ShortEmbed({ video, onRecord, onMetadata, onEnded, autoScroll, children, active, isSelected, captionsEnabled }: ShortPlayerProps) {
   const [muted] = useAudioPreference();
   const prefs=usePlayerPreferences();
   const lastPosition=useRef({time:0,duration:0,received:false});
@@ -168,11 +170,76 @@ function ShortEmbed({ video, onRecord, onMetadata, onEnded, autoScroll, children
   </div>;
 }
 
+// Only the selected GAS Shorts slide loads Piped. Both players share the persisted mode.
+function ShortStream({video,onRecord,onMetadata,onEnded,autoScroll,children,active,isSelected}:ShortPlayerProps){
+  const prefs=usePlayerPreferences();
+  const [muted]=useAudioPreference();
+  const media=useRef<HTMLVideoElement>(null),audio=useRef<HTMLAudioElement>(null);
+  const [manifest,setManifest]=useState<{id:string;data:any}|null>(null);
+  const [error,setError]=useState('');
+  const [attempt,setAttempt]=useState(0);
+  const latest=useRef({video,onRecord,onMetadata,onEnded,autoScroll,isSelected});latest.current={video,onRecord,onMetadata,onEnded,autoScroll,isSelected};
+  const detail=useRef(video),recorded=useRef(false);
+  const tracker=useRef<ReturnType<typeof createPlaybackTracker>|null>(null);
+  const sample=useRef({time:0,duration:0,received:false});
+  const stopped=useRef(false);
+  const id=video.videoId;
+  useSleepTimer(()=>{stopped.current=true;media.current?.pause();audio.current?.pause();});
+  useEffect(()=>{
+    if(!active||!id)return;
+    const controller=new AbortController();
+    setManifest(null);setError('');stopped.current=false;
+    requestPiped(id,controller.signal).then(data=>{if(!controller.signal.aborted)setManifest({id,data});}).catch(()=>{if(!controller.signal.aborted)setError('ストリーミングを取得できませんでした。');});
+    return()=>controller.abort();
+  },[id,active,attempt]);
+  useEffect(()=>{
+    if(!active||!id)return;
+    const controller=new AbortController();detail.current=latest.current.video;recorded.current=false;
+    sample.current={time:0,duration:0,received:false};tracker.current=createPlaybackTracker(detail.current);
+    const timer=window.setTimeout(()=>{fetchJSON('/api/shorts/'+id+'?title='+encodeURIComponent(latest.current.video.title.slice(0,160))+'&details=2',{signal:controller.signal}).then(data=>{if(!controller.signal.aborted&&data){detail.current=data;latest.current.onMetadata(data);}}).catch(()=>{});},350);
+    const save=()=>{const p=sample.current;if(p.received)savePlaybackPosition(id,p.time,p.duration);};
+    const interval=window.setInterval(save,4000);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
+    return()=>{save();tracker.current?.finish(latest.current.isSelected()?'leave':'skip');tracker.current=null;clearInterval(interval);clearTimeout(timer);controller.abort();window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',save);};
+  },[id,active]);
+  const source=useMemo(()=>{
+    if(!active||manifest?.id!==id)return null;
+    try{return choosePiped(manifest.data,prefs.quality);}catch{return null;}
+  },[active,manifest,id,prefs.quality]);
+  useEffect(()=>{
+    const v=media.current,a=audio.current;
+    if(!v||!a||!source?.audioUrl||error)return;
+    return attachAudioSync(v,a,()=>{setError('音声を再生できませんでした。');});
+  },[source,error]);
+  useEffect(()=>{const v=media.current;if(!v)return;const pause=(event:Event)=>{if((event as CustomEvent).detail!=='youtube')v.pause();};window.addEventListener('xerox-media-focus',pause);return()=>{v.pause();window.removeEventListener('xerox-media-focus',pause);};},[source]);
+  const recordTime=(v:HTMLVideoElement)=>{
+    if(!Number.isFinite(v.currentTime)||!Number.isFinite(v.duration)||v.duration<=0)return;
+    sample.current={time:v.currentTime,duration:v.duration,received:true};
+    tracker.current?.update(v.currentTime,v.duration,!v.paused&&!v.ended,document.visibilityState!=='hidden');
+  };
+  const resume=(v:HTMLVideoElement)=>{
+    const p=sample.current.received?sample.current.time:readPlaybackPosition(id);
+    if(p>0&&p<v.duration){try{v.currentTime=p;}catch{}}
+    if(active&&!stopped.current)void v.play().catch(()=>{});
+  };
+  return <div className="shorts-frame">
+    {source&&!error&&<><video key={source.url} ref={media} src={source.url} title={video.title} aria-label={video.title} className="shorts-iframe object-contain" style={videoEffectsStyle(prefs)} controls controlsList="nodownload" playsInline muted={muted} preload="metadata"
+      onLoadedMetadata={e=>resume(e.currentTarget)} onTimeUpdate={e=>recordTime(e.currentTarget)} onSeeked={e=>recordTime(e.currentTarget)} onPause={e=>recordTime(e.currentTarget)}
+      onPlay={()=>{stopped.current=false;if(active&&!recorded.current){recorded.current=true;latest.current.onRecord(detail.current);}window.dispatchEvent(new CustomEvent('xerox-media-focus',{detail:'youtube'}));}}
+      onEnded={e=>{const v=e.currentTarget;recordTime(v);if(!active||!latest.current.isSelected()||consumeEndTimer())return;if(!latest.current.autoScroll||!latest.current.onEnded(id!)){v.currentTime=0;void v.play().catch(()=>{});}}}
+      onError={()=>setError('ストリーミングを直接再生できませんでした。')}/>{source.audioUrl&&<audio key={source.url+source.audioUrl} ref={audio} src={source.audioUrl} hidden preload="auto" muted={muted}/>}</>}
+    {!source&&!error&&!manifest&&<div className="absolute inset-0 grid place-items-center"><Loader2 className="animate-spin" size={28}/></div>}
+    {children}
+    {(error||(!source&&manifest))&&<div className="shorts-embed-error !z-10 pointer-events-auto touch-auto"><CompactError error={error||'再生可能な画質がありません。'} onRetry={()=>setAttempt(n=>n+1)} retryLabel="再読み込み"/><button className="mt-3 underline" onClick={()=>updatePlayerPreferences({mode:'embed'})}>埋め込みに切り替える</button><button className="mt-3 underline" onClick={()=>latest.current.onEnded(id!)}>次の動画へ</button></div>}
+  </div>;
+}
 export default function ShortsViewer({ initialId, initialVideo, context, onRecord, onSelectChannel }: {
   initialId?: string; initialVideo?: Video; context: ShortsContext;
   onRecord: (video: Video) => void; onSelectChannel: (id: string) => void;
 }) {
   const youtubeLinked=useYouTubeLinked();
+  const prefs=usePlayerPreferences();
+  const streaming=isGasPlayer()&&prefs.mode==='stream';
+  const ShortPlayer=streaming?ShortStream:ShortEmbed;
   const personalized=youtubeLinked;
   const navigate = useNavigate();
   const location = useLocation();
@@ -400,7 +467,7 @@ export default function ShortsViewer({ initialId, initialVideo, context, onRecor
         const info = detail ? { ...video, ...detail, viewCount: detail.viewCount || video.viewCount, description: detail.description || video.description, publishedText: detail.publishedText || video.publishedText } : video;
         const active = video.videoId === activeId;
         const activeIndex = videos.findIndex(item => item.videoId === activeId);
-        const prepare = index >= activeIndex && index <= activeIndex + 2;
+        const prepare = streaming ? active&&isShortsLocation(location.pathname) : index >= activeIndex && index <= activeIndex + 2;
         const overlay = <div className="shorts-overlay">
           <button className="shorts-channel" onClick={() => onSelectChannel(info.authorId || info.author)} aria-label={`${info.author}のチャンネル`}>
             {active && (info.authorAvatar || metadata[video.videoId!]) ? <Avatar src={info.authorAvatar} name={info.author} channelId={info.authorId} videoId={info.videoId} className="w-9 h-9 text-sm" />
@@ -412,7 +479,7 @@ export default function ShortsViewer({ initialId, initialVideo, context, onRecor
         </div>;
         return <article className="shorts-slide" key={video.videoId} data-short-id={video.videoId} aria-label={info.title}>
           <div className="shorts-player-row">
-          {prepare ? <ShortEmbed video={video} active={active} captionsEnabled={captionsEnabled} autoScroll={autoScroll} onEnded={advanceOnEnd} isSelected={() => !isShortsLocation(route.current.pathname) || activeRef.current === video.videoId} onRecord={detail => { recordSeenShort(detail.videoId!); onRecord(detail); }} onMetadata={detail => setMetadata(previous => ({ ...previous, [detail.videoId!]: detail }))}>{overlay}</ShortEmbed>
+          {prepare ? <ShortPlayer video={video} active={active} captionsEnabled={captionsEnabled} autoScroll={autoScroll} onEnded={advanceOnEnd} isSelected={() => !isShortsLocation(route.current.pathname) || activeRef.current === video.videoId} onRecord={detail => { recordSeenShort(detail.videoId!); onRecord(detail); }} onMetadata={detail => setMetadata(previous => ({ ...previous, [detail.videoId!]: detail }))}>{overlay}</ShortPlayer>
             : <div className="shorts-frame"><VideoThumbnail preferMaxResolution videoId={video.videoId} fallback={video.videoThumbnails[0]?.url} sizes="100vw"/>{overlay}</div>}
           <div className="shorts-side-actions">
             <button aria-label={youtubeLinked?'高評価':'高評価（この端末に保存）'} aria-pressed={!!likes[video.videoId!]} title={youtubeLinked?'YouTubeの高評価を切り替え':'この端末に保存・YouTubeには送信されません'} onClick={async () => {
@@ -428,7 +495,7 @@ export default function ShortsViewer({ initialId, initialVideo, context, onRecor
             <button aria-label="コメントを表示" onClick={() => { if (commentsId !== video.videoId) learnInteraction(info, 'comment'); setDescriptionId(''); setCommentsId(commentsId === video.videoId ? '' : video.videoId!); }}><span><MessageCircle size={24} /></span><small>コメント</small></button>
             <PlaybackSettings short>
               <button className="playback-toggle" aria-label="音声" role="switch" aria-checked={!muted} onClick={()=>setMuted(!muted)}>音声<span>{muted?'OFF':'ON'}</span></button>
-              <button className="playback-toggle" aria-label="字幕" role="switch" aria-checked={captionsEnabled} onClick={()=>setCaptionsEnabled(value=>!value)}>字幕<span>{captionsEnabled?'ON':'OFF'}</span></button>
+              <button className="playback-toggle" aria-label="字幕" role="switch" disabled={streaming} title={streaming?'字幕は埋め込み方式で利用できます':undefined} aria-checked={captionsEnabled} onClick={()=>setCaptionsEnabled(value=>!value)}>字幕<span>{captionsEnabled?'ON':'OFF'}</span></button>
               <button className="playback-toggle" aria-label="自動スクロール" role="switch" aria-checked={autoScroll} onClick={()=>setAutoScroll(value=>!value)}>自動スクロール<span>{autoScroll?'ON':'OFF'}</span></button>
             </PlaybackSettings>
             <button aria-label="共有" onClick={async()=>{const url=new URL(`/shorts/${video.videoId}`,window.location.origin).href;try{if(navigator.share)await navigator.share({title:info.title,url});else await navigator.clipboard.writeText(url);}catch{}}}><span><Share2 size={25}/></span><small>共有</small></button>
