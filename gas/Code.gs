@@ -87,6 +87,16 @@ function gasRequest(request) {
     if(!['GET','HEAD'].includes(method)&&!/^application\/json(?:;|$)/i.test(headers['content-type']||''))return gasResult_(415,{error:'JSON形式で送信してください。'});
     var options={method:method.toLowerCase(),headers:headers,muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true};
     if(!['GET','HEAD'].includes(method)&&request.body!=null)options.payload=request.body;
+    var match=/^\/api\/video\/([A-Za-z0-9_-]{11})\/piped$/.exec(request.path);
+    if(match){
+      if(method!=='GET')return gasResult_(405,{error:'GETのみ対応'});
+      if(!headers.Cookie)return gasResult_(401,{error:'ログインしてください。'});
+      var verified=UrlFetchApp.fetch(account+'/api/account/session',{method:'get',headers:headers,muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+      if(verified.getResponseCode()!==200)return gasResult_(verified.getResponseCode()===403?403:401,{error:'セッションを確認できません。'});
+      var user=JSON.parse(verified.getContentText()).user;
+      if(!user||!user.id||user.termsAccepted!==true||user.banned||Number(user.suspendedUntil)>Date.now())return gasResult_(403,{error:'再生できません。'});
+      return gasPiped_(match[1],props,[api,account,secret].filter(Boolean));
+    }
     var response=UrlFetchApp.fetch(target+request.path,options);
     var status=response.getResponseCode();
     if(status>=300&&status<400)return gasResult_(502,{error:'APIから想定外のリダイレクトが返されました。'});
@@ -107,4 +117,30 @@ function gasRequest(request) {
     // Upstream exceptions can contain private URLs, so never send raw exceptions.
     return gasResult_(502,{error:'GASからAPIに接続できませんでした。設定またはAPIの稼働状態を確認してください。',code:'GAS_UPSTREAM_FAILED'});
   }
+}
+
+function gasPiped_(id,props,hidden){
+  var origins=(props.getProperty('PIPED_API_ORIGINS')||'https://pipedapi.kavin.rocks,https://pipedapi.leptons.xyz').split(',').slice(0,3);
+  for(var i=0;i<origins.length;i++){
+    try{
+      var origin=gasOrigin_(origins[i]);
+      var res=UrlFetchApp.fetch(origin+'/streams/'+id,{method:'get',headers:{Accept:'application/json'},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+      var status=res.getResponseCode();
+      if(status===401||status===403||status===451)return gasResult_(status,{error:'配信側のアクセス制限があります。'});
+      if(status!==200)continue;
+      var raw=res.getContentText();if(raw.length>2000000)continue;
+      var data=JSON.parse(raw);
+      if(Number(data.ageLimit)>0||data.ageRestricted||data.isAgeRestricted||data.requiresAuthentication||data.livestream||data.error)return gasResult_(403,{error:'この動画は公式プレイヤーで確認してください。'});
+      function clean(s,video){
+        if(!s||typeof s.url!=='string'||s.url.length>16000||!/^https:\/\/[a-z0-9][a-z0-9.-]+(?:\/|\?)/i.test(s.url)||/[\s<>\\]/.test(s.url)||hidden.some(function(h){return s.url.indexOf(h)>=0;}))return null;
+        var mime=String(s.mimeType||'').split(';')[0],height=Number(s.height)||0;
+        if(video?(!/^video\/(mp4|webm)$/.test(mime)||height<1||height>4320):!/^audio\/(mp4|webm|mpeg)$/.test(mime))return null;
+        return {url:s.url,mimeType:mime,codec:String(s.codec||'').slice(0,100),height:height,fps:Number(s.fps)||0,bitrate:Number(s.bitrate)||0,videoOnly:video?s.videoOnly!==false:false};
+      }
+      var video=(Array.isArray(data.videoStreams)?data.videoStreams:[]).slice(0,100).map(function(s){return clean(s,true);}).filter(Boolean);
+      var audio=(Array.isArray(data.audioStreams)?data.audioStreams:[]).slice(0,40).map(function(s){return clean(s,false);}).filter(Boolean);
+      if(video.length)return gasResult_(200,{videoStreams:video,audioStreams:audio});
+    }catch(_){}
+  }
+  return gasResult_(502,{error:'Pipedから再生可能なURLを取得できませんでした。',code:'PIPED_UNAVAILABLE'});
 }

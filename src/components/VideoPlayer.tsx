@@ -30,6 +30,8 @@ import KeyboardShortcutsModal from './KeyboardShortcutsModal';
 
 import { loadPlayerApi } from '../lib/youtubePlayer';
 import {requestStreamUrl,nativePlayerCommand} from '../lib/streamPlayback.mjs';
+import {requestPiped,choosePiped,attachAudioSync,downloadPipedTrack} from '../lib/pipedPlayback.mjs';
+import {isGasPlayer} from '../lib/playerPreferences';
 import ShortsShelf from './ShortsShelf';
 
 interface CommentItemProps {
@@ -149,7 +151,11 @@ export default function VideoPlayer({
   const playerPreferences=usePlayerPreferences();
   const streaming=playerPreferences.mode==='stream';
   const nativeVideoRef=useRef<HTMLVideoElement>(null);
-  const [streamSource,setStreamSource]=useState<{id:string;url:string;revision:number}|null>(null);
+  const nativeAudioRef=useRef<HTMLAudioElement>(null);
+  const gasPlayer=isGasPlayer();
+  const [manifest,setManifest]=useState<{id:string;revision:number;data:any}|null>(null);
+  const [downloadStatus,setDownloadStatus]=useState('');
+  const [streamSource,setStreamSource]=useState<{id:string;url:string;revision:number;audioUrl?:string|null;height?:number;video?:any;audio?:any}|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamRevision,setStreamRevision]=useState(0);
   const streamRequestId=useRef(0);
@@ -420,13 +426,18 @@ export default function VideoPlayer({
     playerStateRef.current=2;setIsPlaying(false);
     const id=videoId,controller=new AbortController(),request=++streamRequestId.current;
     setStreamSource(null);setStreamError('');
-    requestStreamUrl(id,controller.signal).then(url=>{
-      if(!controller.signal.aborted&&request===streamRequestId.current)setStreamSource({id,url,revision:streamRevision});
+    setManifest(null);
+    const load=gasPlayer?requestPiped(id,controller.signal).then(data=>{if(!controller.signal.aborted&&request===streamRequestId.current)setManifest({id,revision:streamRevision,data});return null;}):requestStreamUrl(id,controller.signal);
+    load.then(url=>{
+      if(url&&!controller.signal.aborted&&request===streamRequestId.current)setStreamSource({id,url,revision:streamRevision});
     }).catch(()=>{
       if(!controller.signal.aborted&&request===streamRequestId.current)setStreamError('ストリーミングURLを取得できませんでした。再試行するか埋め込みを選択してください。');
     });
     return()=>controller.abort();
-  },[streaming,videoId,streamRevision]);
+  },[streaming,videoId,streamRevision,gasPlayer]);
+  useEffect(()=>{if(!gasPlayer||!streaming||manifest?.id!==videoId||manifest.revision!==streamRevision)return;try{saveCurrentSample();setStreamSource({id:videoId,...choosePiped(manifest.data,playerPreferences.quality),revision:streamRevision});}catch{setStreamError('利用できる画質がありません。');}},[gasPlayer,streaming,manifest,videoId,streamRevision,playerPreferences.quality]);
+  useEffect(()=>{const video=nativeVideoRef.current,audio=nativeAudioRef.current;if(!video||!audio||!streamSource?.audioUrl||!streaming||streamError)return;return attachAudioSync(video,audio,()=>{setIsPlaying(false);setStreamError('音声を再生できませんでした。再試行してください。');});},[streamSource,streaming,streamError]);
+  useEffect(()=>{setDownloadStatus('');},[videoId]);
   const recordNative=(media:HTMLVideoElement)=>{
     if(!Number.isFinite(media.currentTime))return;
     currentTimeRef.current=media.currentTime;playerTimeReceivedRef.current=true;
@@ -1218,7 +1229,7 @@ export default function VideoPlayer({
           className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-xl border border-gray-200 relative max-h-[85vh] group outline-hidden focus:ring-2 focus:ring-blue-500/20"
         >
           {streaming ? (streamSource?.id===videoId&&streamSource.revision===streamRevision&&!streamError ? (
-            <video key={streamSource.id+':'+streamSource.revision} ref={nativeVideoRef} src={streamSource.url}
+            <><video key={streamSource.id+':'+streamSource.revision+':'+streamSource.height} ref={nativeVideoRef} src={streamSource.url}
               className="w-full h-full object-contain" style={videoEffectsStyle(playerPreferences)} controls playsInline autoPlay muted={isMuted} preload="metadata" controlsList="nodownload"
               onLoadedMetadata={e=>{const media=e.currentTarget;const saved=readPlaybackPosition(videoId);if(saved>0&&saved<media.duration)media.currentTime=saved;media.volume=volumeRef.current/100;media.playbackRate=playbackRateRef.current;recordNative(media);}}
               onTimeUpdate={e=>recordNative(e.currentTarget)} onSeeked={e=>recordNative(e.currentTarget)}
@@ -1227,10 +1238,10 @@ export default function VideoPlayer({
               onEnded={e=>{recordNative(e.currentTarget);playerStateRef.current=0;setIsPlaying(false);playbackEndCallback.current();}}
               onVolumeChange={e=>{volumeRef.current=e.currentTarget.volume*100;if(e.currentTarget.muted!==isMutedRef.current)setIsMuted(e.currentTarget.muted);}}
               onRateChange={e=>{playbackRateRef.current=e.currentTarget.playbackRate;}}
-              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />
+              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />{streamSource.audioUrl&&<audio key={streamSource.audioUrl} ref={nativeAudioRef} src={streamSource.audioUrl} preload="auto" hidden/>}</>
           ) : <div className="w-full h-full flex flex-col items-center justify-center text-white gap-3 p-4 text-center">
              {!streamError&&<Loader2 className="w-8 h-8 animate-spin text-red-500"/>}
-             <p role="status" className="text-sm">{streamError||'ストリーミングURLを取得中（360p）…'}</p>
+             <p role="status" className="text-sm">{streamError||(gasPlayer?'Pipedからストリーミングを取得中…':'ストリーミングURLを取得中（360p）…')}</p>
              {streamError&&<button type="button" className="rounded-full border border-white/50 px-4 py-2 text-sm" onClick={()=>{setStreamError('');setStreamRevision(value=>value+1);}}>再試行</button>}
              <button type="button" className="rounded-full bg-white text-black px-4 py-2 text-sm" onClick={()=>choosePlayer('embed')}>埋め込みで再生</button>
            </div>) : iframeUrl ? (
@@ -1382,7 +1393,7 @@ export default function VideoPlayer({
 
             {/* アクションボタン */}
             <div className="watch-actions flex items-center gap-2 overflow-x-auto no-scrollbar">
-              <PlaybackSettings>{youtubeLinked&&<button className="playback-toggle" disabled={youtubeActionBusy} onClick={async()=>{if(await youtubeAction('watchLater'))setYoutubeActionError('YouTubeの「後で見る」に追加しました。');}}>YouTubeの「後で見る」に追加</button>}</PlaybackSettings>
+              <PlaybackSettings>{gasPlayer&&streaming&&<><label className="playback-range"><span>画質（現在 {streamSource?.height||'取得中'}p）</span><select aria-label="ストリーミング画質" value={playerPreferences.quality} onChange={e=>{saveCurrentSample();updatePlayerPreferences({quality:Number(e.target.value)});}}><option value={0}>最高画質（自動）</option>{Array.from(new Set<number>((manifest?.id===videoId?manifest.data.tracks:[]).map((s:any)=>Number(s.height)))).sort((a,b)=>b-a).map(h=><option key={h} value={h}>{h}p</option>)}</select></label>{streamSource?.video&&<><p className="settings-note">保存が許可された動画のみ。分離形式は映像と音声を別々に保存します（各100MBまで）。</p>{[{track:streamSource.video,kind:'video',label:streamSource.audio?'映像':'動画'},...(streamSource.audio?[{track:streamSource.audio,kind:'audio',label:'音声'}]:[])].map(item=><button key={item.kind} className="playback-toggle" disabled={downloadStatus==='保存中…'} onClick={async()=>{if(!window.confirm('この素材を保存する権限がありますか？'))return;setDownloadStatus('保存中…');try{await downloadPipedTrack(item.track,videoId,item.kind);setDownloadStatus('保存要求を送信しました。');}catch{setDownloadStatus('保存できませんでした。配信側の制限や容量をご確認ください。');}}}>{item.label}をダウンロード</button>)}<p role="status">{downloadStatus}</p></>}</>}{youtubeLinked&&<button className="playback-toggle" disabled={youtubeActionBusy} onClick={async()=>{if(await youtubeAction('watchLater'))setYoutubeActionError('YouTubeの「後で見る」に追加しました。');}}>YouTubeの「後で見る」に追加</button>}</PlaybackSettings>
               <div className="flex items-center bg-gray-100 rounded-full p-0.5 border border-gray-200 shadow-2xs">
                 <motion.button
                   onClick={handleLike}
