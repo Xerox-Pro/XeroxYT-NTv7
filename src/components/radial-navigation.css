@@ -1,0 +1,159 @@
+.radial-menu-trigger {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border-subtle, #dedede);
+  border-radius: 50%;
+  color: var(--text-primary, #15151a);
+  background: var(--surface-panel, white);
+  transition: background-color 180ms ease;
+}
+
+.radial-menu-trigger:hover {
+  background: var(--surface-raised, #f2f2f2);
+}
+
+.radial-menu-trigger:focus-visible,
+.radial-navigation :is(button, a):focus-visible {
+  outline: 2px solid #7971ed;
+  outline-offset: 3px;
+}
+
+.radial-navigation {
+  --node: clamp(50px, 16vw, 72px);
+  --offset: var(--menu-offset, 12px);
+  --rise: var(--menu-top, 10px);
+  --radius: min(340px, calc(100vw - var(--offset) - var(--node) - 12px));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text-primary, #15151a);
+}
+
+.radial-navigation::backdrop {
+  background: rgba(13, 12, 27, .63);
+  backdrop-filter: blur(13px) saturate(.76);
+}
+
+.radial-navigation[open]::backdrop {
+  animation: radial-backdrop-in 360ms ease-out both;
+}
+
+.radial-navigation-orbit {
+  position: relative;
+  width: calc(var(--radius) + var(--node));
+  height: calc(var(--radius) + var(--node));
+  margin: var(--rise) var(--offset) 14px auto;
+  pointer-events: none;
+}
+
+.radial-navigation-close,
+.radial-navigation-position {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: var(--node);
+  height: var(--node);
+}
+
+.radial-navigation-close,
+.radial-navigation-tile,
+.radial-navigation-position > .xg-switch.compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--border-subtle, #dedede);
+  border-radius: 50%;
+  background: var(--surface-panel, white);
+  color: var(--text-primary, #15151a);
+  box-shadow: 0 6px 20px #0e082f33;
+  pointer-events: auto;
+  text-align: center;
+  white-space: normal;
+  font-size: clamp(9px, 2.5vw, 12px);
+  font-weight: 600;
+  line-height: 1.1;
+  transition: background-color 180ms ease, scale 180ms ease;
+}
+
+.radial-navigation-position {
+  --destination: translate(calc(-1 * var(--radius) * var(--orbit-x)), calc(var(--radius) * var(--orbit-y)));
+  animation: radial-node-in 360ms cubic-bezier(.18, .76, .24, 1) var(--orbit-delay) both;
+}
+
+.radial-navigation-tile,
+.radial-navigation-position > .xg-switch.compact {
+  width: 100%;
+  height: 100%;
+}
+
+.radial-navigation .xg-picker {
+  pointer-events: auto;
+}
+
+.radial-navigation-position > .xg-switch.compact {
+  font-size: clamp(8px, 2.15vw, 11px);
+}
+
+.radial-navigation :is(.radial-navigation-tile, .radial-navigation-close, .xg-switch.compact):hover {
+  background: var(--surface-raised, #f2f2f2);
+  scale: 1.07;
+}
+
+.radial-navigation-tile[aria-current] {
+  background: #4338ab;
+  color: white;
+  border-color: #8477ee;
+}
+
+.radial-navigation .radial-navigation-tile[aria-current]:hover {
+  background: #5145bd;
+}
+
+.radial-navigation-unread {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  border-radius: 999px;
+  background: #ab195a;
+  color: white;
+  padding: 3px 5px;
+  font-size: 10px;
+}
+
+@keyframes radial-backdrop-in {
+  from { background: #0d0c1b00; backdrop-filter: blur(0) saturate(1); }
+}
+
+@keyframes radial-node-in {
+  from { opacity: 0; transform: translate(0, 0) scale(.3); }
+  to { opacity: 1; transform: var(--destination) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radial-navigation[open]::backdrop,
+  .radial-navigation-position {
+    animation: none;
+  }
+
+  .radial-navigation-position {
+    transform: var(--destination);
+  }
+
+  .radial-navigation :is(.radial-navigation-tile, .radial-navigation-close, .xg-switch.compact) {
+    transition: none;
+  }
+}

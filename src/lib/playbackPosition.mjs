@@ -1,11 +1,21 @@
 const prefix='xerox_playback_positions_v1_';
 const scope=()=>{try{return localStorage.getItem('xerox_last_account_id')||'local';}catch{return 'local';}};
 const read=()=>{try{const data=JSON.parse(localStorage.getItem(prefix+scope())||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{};}catch{return {};}};
-export function readPlaybackPosition(id,now=Date.now()){
- const item=read()[id];
+function positionOf(item,now){
  if(!item||!Number.isFinite(item.time)||item.time<3||now-item.at>90*86400000)return 0;
  if(item.duration>0&&item.duration-item.time<5)return 0;
  return item.time;
+}
+export function readPlaybackPosition(id,now=Date.now()){
+ return positionOf(read()[id],now);
+}
+export function findResumePosition(ids,now=Date.now()){
+ const saved=read();
+ for(const id of ids){
+  const position=positionOf(saved[id],now);
+  if(position>0)return {id,position};
+ }
+ return undefined;
 }
 export function savePlaybackPosition(id,time,duration=0,now=Date.now()){
  if(!/^[\w-]{11}$/.test(id||'')||!Number.isFinite(time)||time<0)return;

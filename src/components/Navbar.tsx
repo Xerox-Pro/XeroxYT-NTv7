@@ -2,7 +2,7 @@ import { useDeviceProfile } from '../lib/deviceProfile';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Menu, Search, Mic, Video, Bell, LogIn, LogOut, User, Settings, Sparkles, History, X, Play, Zap, CheckCircle2, ArrowRight, ScrollText } from 'lucide-react';
+import { Search, Mic, Video, Bell, LogIn, LogOut, User, Settings, Sparkles, History, X, Play, Zap, CheckCircle2, ArrowRight, ScrollText } from 'lucide-react';
 import Avatar from './Avatar';
 import { UserInfo } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -12,7 +12,7 @@ import { parseYouTubeUrl, YouTubeUrlParseResult, fetchJSON, formatDuration } fro
 interface NavbarProps {
   onSearch: (q: string) => void;
   onHome: () => void;
-  toggleSidebar: () => void;
+  navigationButton: React.ReactNode;
   initialSearchQuery: string;
   onGoogleLogin?:()=>void;
   googleLinked?:boolean;
@@ -21,7 +21,7 @@ interface NavbarProps {
 export default function Navbar({ 
   onSearch, 
   onHome, 
-  toggleSidebar, 
+  navigationButton,
   initialSearchQuery,
   onGoogleLogin,
   googleLinked=false
@@ -404,16 +404,7 @@ export default function Navbar({
         )}
       </AnimatePresence>
 
-      {/* 左側: ハンバーガーメニュー + YouTubeロゴ */}
       <div className="navbar-brand flex items-center gap-4 shrink-0">
-        <motion.button 
-          onClick={toggleSidebar} 
-          whileTap={{ scale: 0.88 }}
-          className="navbar-menu p-2 rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors duration-200 text-gray-800"
-          title="メニュー"
-        >
-          <Menu size={22} strokeWidth={2} />
-        </motion.button>
         <button type="button" className="flex items-center gap-2 whitespace-nowrap font-bold" onClick={onHome} aria-label="XeroxYT-NTv7のホーム">
           <img className="app-icon-light object-contain" src="/app-icons/youtube.png" width={48} height={32} alt=""/>
           <img className="app-icon-dark object-contain" src="/app-icons/youtube-dark.png" width={48} height={32} alt=""/>
@@ -686,6 +677,7 @@ export default function Navbar({
         <span className="navbar-install"><PWAInstallButton /></span>
 
         {account && <button className="navbar-account" aria-label="マイページを開く" title={profile.name} onClick={()=>navigate('/feed/library')}>{profile.avatar ? <img src={profile.avatar} alt=""/> : <User size={22}/>}</button>}
+        {navigationButton}
       </div>
     </header>
   );
