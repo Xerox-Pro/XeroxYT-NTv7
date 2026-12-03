@@ -120,6 +120,7 @@ html[data-theme="dark"] [data-layout="glass"] {
   .glass-link-arrow { display: none; }
 }
 @media (max-width: 767px) {
+  [data-layout="glass"] { overflow-x: clip; }
   :root [data-layout="glass"] .mobile-bottom-nav {
     left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
     bottom: max(6px, env(safe-area-inset-bottom)); padding: 3px;
