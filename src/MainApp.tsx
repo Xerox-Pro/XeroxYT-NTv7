@@ -20,12 +20,14 @@ import { loadWatchHistories, splitWatchHistory } from './lib/watchHistory.mjs';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Routes, Route, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import Sidebar from './components/Sidebar';
+import RadialNavigation, {navigationDialogId} from './components/RadialNavigation';
 import CategoryBar from './components/CategoryBar';
 import VideoCard from './components/VideoCard';
 import ShortsShelf, { ShortsContext, shortsQuery } from './components/ShortsShelf';
 import ShortsViewer from './components/ShortsViewer';
 import VideoSkeleton from './components/VideoSkeleton';
+import HomeSpotlight from './components/HomeSpotlight';
+import {findResumePosition} from './lib/playbackPosition.mjs';
 import TopProgressBar from './components/TopProgressBar';
 import VideoPlayer from './components/VideoPlayer';
 import FloatingPlayerFrame from './components/FloatingPlayerFrame';
@@ -45,7 +47,7 @@ import DetectedSearchHeader from './components/DetectedSearchHeader';
 import SearchChannelCard from './components/SearchChannelCard';
 import { Video, ChannelSubscription, WatchHistoryItem, UserPlaylist, ShortVideo, UserInfo, SearchChannel } from './types';
 import { localAI } from './lib/intelligence';
-import { Loader2, AlertCircle, User, Home, Zap, PlaySquare, Folder } from 'lucide-react';
+import { Loader2, AlertCircle, User, Home, Zap, PlaySquare, Folder, Menu } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchJSON, parseYouTubeUrl } from './utils';
 
@@ -76,6 +78,7 @@ export default function MainApp() {
   const [selectedCategory, setSelectedCategory] = useState('すべて');
   const [homeShorts,setHomeShorts] = useState<{category:string;videos:Video[]}>({category:'',videos:[]});
   const [videos, setVideos] = useState<Video[]>([]);
+  const [featuredVideoId, setFeaturedVideoId] = useState<string>();
   const [currentVideoId, setCurrentVideoId] = useState<string | null>(null);
   const [currentPlaylistId, setCurrentPlaylistId] = useState<string | null>(null);
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
@@ -125,10 +128,12 @@ export default function MainApp() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(
-    window.innerWidth >= 1280
-  );
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const navigationDialog = useRef<HTMLDialogElement>(null);
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const closeNavigation = useCallback(() => {
+    navigationDialog.current?.close();
+    setNavigationOpen(false);
+  }, []);
 
   const searchContinuation=useRef({key:'',next:''});
   const recommendationRequestIdRef = useRef(0);
@@ -233,39 +238,6 @@ export default function MainApp() {
       document.title = 'ライセンス & 製作者クレジット - XeroxYT-NTv7';
     }
   }, [view, searchQuery]);
-
-  useEffect(() => {
-    if (view === 'home') {
-      const width = window.innerWidth;
-      if (width >= 1280) {
-        setIsSidebarOpen(true);
-      } else {
-        setIsSidebarOpen(false);
-      }
-    } else {
-      setIsSidebarOpen(false);
-    }
-  }, [view]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      const isLandscape = window.matchMedia('(orientation: landscape)').matches;
-      const mobile = width < 768;
-      setIsMobile(mobile);
-      if (view === 'home') {
-        if (width >= 1280) {
-          setIsSidebarOpen(true);
-        } else {
-          setIsSidebarOpen(false);
-        }
-      } else {
-        setIsSidebarOpen(false);
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [view]);
 
   // 無限スクロール用ページ制御
   const [page, setPage] = useState(1);
@@ -668,7 +640,7 @@ export default function MainApp() {
       setLoadingMore(true);
     } else {
       setLoading(true);
-      setVideos([]);setHomeShorts({category:'',videos:[]});
+      setVideos([]);setFeaturedVideoId(undefined);setHomeShorts({category:'',videos:[]});
     }
     setError('');
 
@@ -735,7 +707,9 @@ export default function MainApp() {
           uniqueMap.set(v.playlistId||v.videoId, v);
         }
       });
-      let finalData = spreadHome(userInfo?Array.from(uniqueMap.values()):prioritizeUnshown(Array.from(uniqueMap.values())));
+      const candidates: Video[] = Array.from(uniqueMap.values());
+      const ranked: Video[] = userInfo ? candidates : prioritizeUnshown(candidates);
+      const finalData = spreadHome(ranked);
 
       if (append) {
         const existing=new Set(videos.map(v=>v.playlistId||v.videoId));
@@ -746,6 +720,10 @@ export default function MainApp() {
           return [...prev, ...spreadHome(newVideos,prev)];
         });
       } else {
+        const playable = ranked.filter(video => video.videoId && !video.isShort && !video.playlistId);
+        const watched = new Set(watchHistory.map(video => video.videoId));
+        const best = playable.find(video => !watched.has(video.videoId!)) ?? playable[0];
+        setFeaturedVideoId(best?.videoId);
         setVideos(finalData);
       }
       setHasMore(userInfo||sharedRecommendations?!!result.hasMore||data.length>0:finalData.length>0);
@@ -1055,6 +1033,20 @@ export default function MainApp() {
   const hasSearchFilters=searchFilterParams(searchParams).size>0;
   const resultVideos = videos.filter(video => {if(video.isShort && !(view==='search'&&searchParams.get('type')==='shorts'))return false;if(view!=='search'||!phoneLayout)return true;if(mobileSearchFilter==='ショート')return false;const watched=watchHistory.some(item=>item.videoId===video.videoId);return mobileSearchFilter==='未視聴'?!watched:mobileSearchFilter==='視聴済み'?watched:true;});
 
+  const showSpotlight = view === 'home' && selectedCategory === 'すべて';
+  const featured = showSpotlight && featuredVideoId ? resultVideos.find(video => video.videoId === featuredVideoId && !video.playlistId) : undefined;
+  const resumePosition = showSpotlight ? findResumePosition(watchHistory.map(item => item.videoId)) : undefined;
+  const resumeItem = resumePosition && watchHistory.find(item => item.videoId === resumePosition.id);
+  const resume = resumePosition && resumeItem ? {
+    position: resumePosition.position,
+    video: {
+      videoId: resumeItem.videoId, title: resumeItem.title, author: resumeItem.author,
+      authorAvatar: resumeItem.authorAvatar, lengthSeconds: resumeItem.lengthSeconds ?? 0,
+      viewCount: resumeItem.viewCount ?? 0, publishedText: '',
+      videoThumbnails: resumeItem.thumbnailUrl ? [{url: resumeItem.thumbnailUrl}] : [],
+    },
+  } : undefined;
+
   useEffect(()=>{
     if(!activeMix||mixLoading.current||playlistQueueIndex<currentPlaylistQueue.length-4)return;
     mixLoading.current=true;setMixBusy(true);const generation=youtubeGeneration.current;const requestMix=activeMix;
@@ -1066,8 +1058,19 @@ export default function MainApp() {
       setActiveMix(result.hasMore?{...activeMix,cursor:result.continuation}:null);
     }).catch(error=>{if(generation===youtubeGeneration.current&&activeMixRef.current?.id===requestMix.id){setYoutubeActionError('ミックスリストの続きの取得に失敗しました。現在の再生は継続します。');setActiveMix(null);}}).finally(()=>{mixLoading.current=false;setMixBusy(false);});
   },[activeMix?.cursor,playlistQueueIndex,currentPlaylistQueue.length,mixBusy]);
+  const navigationButton = <button type="button" className="radial-menu-trigger" aria-label="ページメニューを開く"
+    aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationDialogId} onClick={event => {
+      const dialog = navigationDialog.current;
+      if (!dialog || dialog.open) return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      dialog.style.setProperty('--menu-offset', `${Math.max(8, window.innerWidth - bounds.right - 8)}px`);
+      dialog.style.setProperty('--menu-top', `${Math.max(8, bounds.top - 8)}px`);
+      dialog.showModal();
+      setNavigationOpen(true);
+    }}><Menu size={22} aria-hidden="true" /></button>;
+
   return (
-    <div className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
+    <div className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' && !displayPrefs.hideShorts ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
       {youtubeActionError&&<div role="alert" className="youtube-action-toast">{youtubeActionError}<button onClick={()=>setYoutubeActionError('')}>閉じる</button></div>}
       {openingMix&&<div role="status" aria-live="polite" className="youtube-action-toast"><span className="inline-block h-4 w-4 shrink-0 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" aria-hidden="true"/><span>ミックスリストを読み込み中…<span className="block max-w-64 truncate text-white/70">{openingMix}</span></span></div>}
       <TopProgressBar isLoading={loading || loadingMore || !!openingMix} />
@@ -1078,29 +1081,12 @@ export default function MainApp() {
           googleLinked={!!userInfo}
           onGoogleLogin={()=>{navigate('/feed/library');if(!userInfo&&!isPolling)void handleLogin();}}
           onHome={handleGoHome}
-          toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          navigationButton={navigationButton}
           initialSearchQuery={searchQuery}
         />
       </div>
 
       <div className="flex flex-1 relative items-start">
-        {/* サイドバー: Desktopではsticky、モバイルではfixed overlay */}
-        <Sidebar
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-          currentView={view}
-          onHome={handleGoHome}
-          onSubscriptions={() => navigate('/feed/subscriptions')}
-          onLibrary={() => navigate('/feed/library')}
-          onHistory={() => navigate('/feed/history')}
-          subscriptions={subscriptions}
-          ownChannel={userInfo?.sub?.startsWith('UC')?{id:userInfo.sub,title:userInfo.name,avatar:userInfo.picture}:undefined}
-          onSelectChannel={handleSelectChannel}
-          onDebugAPI={() => navigate('/debug/api')}
-          onSystemSettings={() => navigate('/system/settings')}
-          showSystemSettings={!!siteAccount?.isMaster}
-        />
-
         {/* メインコンテンツビュー */}
         <main
           className="flex-1 transition-all duration-200 min-w-0"
@@ -1153,12 +1139,15 @@ export default function MainApp() {
                 />
               )}
 
+          {showSpotlight && <HomeSpotlight recommended={featured} resume={resume} loading={loading}
+            onPlay={video => { if (video.videoId) void handleVideoSelect(video.videoId, video); }}/>}
           {/* ビュー分岐 */}
           {view === 'video' ? null : view === 'shorts' && displayPrefs.hideShorts ? (
             <div className="p-8 text-center"><p>ショートは表示設定で非表示になっています。</p><Link className="underline" to="/settings">設定を変更する</Link></div>
           ) : view === 'shorts' ? (
             <ShortsViewer
               key={['shorts',userInfo?'youtube':'local', searchParams.get('source'), searchParams.get('q'), searchParams.get('videoId'), searchParams.get('channelId')].join(':')}
+              navigationButton={navigationButton}
               initialVideo={videoCache[location.pathname.split('/')[2]] as Video | undefined}
               initialId={/^[\w-]{11}$/.test(location.pathname.split('/')[2] || '') ? location.pathname.split('/')[2] : undefined}
               context={{
@@ -1306,7 +1295,7 @@ export default function MainApp() {
               {view==='search'&&phoneLayout&&mobileSearchFilter!=='ショート'&&resultVideos.length===0&&searchChannels.length===0&&<p className="mobile-search-empty">この条件に一致する動画はありません。</p>}
               {/* 動画リスト */}
               <div className="mobile-video-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-                {resultVideos.map((video, idx) => (
+                {resultVideos.filter(video => video !== featured).map((video, idx) => (
                   <React.Fragment key={`${video.videoId}-${idx}`}><div className="relative group">
                     <VideoCard
                       video={video}
@@ -1357,6 +1346,8 @@ export default function MainApp() {
         </main>
       </div>
 
+      <RadialNavigation dialogRef={navigationDialog} onClose={closeNavigation} onHome={handleGoHome}
+        currentView={view} showSystemSettings={!!siteAccount?.isMaster}/>
       <nav className="mobile-bottom-nav" aria-label="メインメニュー">
         {[{to:'/', label:'ホーム', Icon:Home, current:'home'}, {to:'/shorts', label:'ショート', Icon:Zap, current:'shorts'}, {to:'/feed/subscriptions', label:'登録チャンネル', Icon:PlaySquare, current:'subscriptions'}, {to:'/feed/library', label:'マイページ', Icon:User, current:'library'}].map(({to, label, Icon, current}) => <Link key={to} to={to} aria-current={view === current ? 'page' : undefined}><>{current === 'library' && deviceProfile.avatar ? <img src={deviceProfile.avatar} alt="" className="mobile-profile-avatar"/> : <Icon size={23} strokeWidth={view === current ? 2.5 : 1.8}/>}</><span>{label}</span></Link>)}
       </nav>

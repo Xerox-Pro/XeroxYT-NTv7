@@ -232,9 +232,10 @@ function ShortStream({video,onRecord,onMetadata,onEnded,autoScroll,children,acti
     {(error||(!source&&manifest))&&<div className="shorts-embed-error !z-10 pointer-events-auto touch-auto"><CompactError error={error||'再生可能な画質がありません。'} onRetry={()=>setAttempt(n=>n+1)} retryLabel="再読み込み"/><button className="mt-3 underline" onClick={()=>updatePlayerPreferences({mode:'embed'})}>埋め込みに切り替える</button><button className="mt-3 underline" onClick={()=>latest.current.onEnded(id!)}>次の動画へ</button></div>}
   </div>;
 }
-export default function ShortsViewer({ initialId, initialVideo, context, onRecord, onSelectChannel }: {
+export default function ShortsViewer({ initialId, initialVideo, context, onRecord, onSelectChannel, navigationButton }: {
   initialId?: string; initialVideo?: Video; context: ShortsContext;
   onRecord: (video: Video) => void; onSelectChannel: (id: string) => void;
+  navigationButton?: ReactNode;
 }) {
   const youtubeLinked=useYouTubeLinked();
   const prefs=usePlayerPreferences();
@@ -443,6 +444,7 @@ export default function ShortsViewer({ initialId, initialVideo, context, onRecor
   }, [error]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement)?.closest?.('dialog[open]')) return;
       if (event.key === 'Escape' && (commentsId || descriptionId)) { setCommentsId(''); setDescriptionId(''); return; }
       if (!isShortsLocation(route.current.pathname) || commentsId || descriptionId || /INPUT|TEXTAREA|SELECT|BUTTON/.test((event.target as HTMLElement)?.tagName)) return;
       if (['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(event.key)) { event.preventDefault(); move(['ArrowDown', 'PageDown'].includes(event.key) ? 1 : -1); }
@@ -450,7 +452,7 @@ export default function ShortsViewer({ initialId, initialVideo, context, onRecor
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [move, commentsId, descriptionId]);
   return <section className={`shorts-viewer ${activeId && (commentsId === activeId || descriptionId === activeId) ? "shorts-has-panel" : ""}`} aria-label="ショート動画">
-    <header className="shorts-mobile-header"><button aria-label="ショートを閉じる" onClick={()=>navigate('/')}><ArrowLeft size={27}/></button><div><button aria-label="検索" onClick={()=>navigate('/search')}><Search size={26}/></button><button aria-label="概要欄" onClick={()=>{setCommentsId('');setDescriptionId(activeId||'');}}><MoreVertical size={25}/></button></div></header>
+    <header className="shorts-mobile-header"><button aria-label="ショートを閉じる" onClick={()=>navigate('/')}><ArrowLeft size={27}/></button><div><button aria-label="検索" onClick={()=>navigate('/search')}><Search size={26}/></button><button aria-label="概要欄" onClick={()=>{setCommentsId('');setDescriptionId(activeId||'');}}><MoreVertical size={25}/></button>{navigationButton}</div></header>
     <div className="shorts-scroll" ref={scroll} tabIndex={0} aria-label="動画の外側を上下にスクロールして切り替え"
       onWheel={event => retryOnScroll(event.deltaY)}
       onTouchStart={event => { touchStartY.current = event.touches[0]?.clientY ?? null; }}
