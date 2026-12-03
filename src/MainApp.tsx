@@ -1,3 +1,5 @@
+import GlassHome from './components/GlassHome';
+import './glass-layout.css';
 import DisplaySettings from './components/DisplaySettings';
 import Announcements from './components/Announcements';
 import {useDisplayPreferences} from './lib/displayPreferences';
@@ -1067,12 +1069,12 @@ export default function MainApp() {
     }).catch(error=>{if(generation===youtubeGeneration.current&&activeMixRef.current?.id===requestMix.id){setYoutubeActionError('ミックスリストの続きの取得に失敗しました。現在の再生は継続します。');setActiveMix(null);}}).finally(()=>{mixLoading.current=false;setMixBusy(false);});
   },[activeMix?.cursor,playlistQueueIndex,currentPlaylistQueue.length,mixBusy]);
   return (
-    <div className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
+    <div data-layout={displayPrefs.classicLayout ? 'classic' : 'glass'} className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
       {youtubeActionError&&<div role="alert" className="youtube-action-toast">{youtubeActionError}<button onClick={()=>setYoutubeActionError('')}>閉じる</button></div>}
       {openingMix&&<div role="status" aria-live="polite" className="youtube-action-toast"><span className="inline-block h-4 w-4 shrink-0 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" aria-hidden="true"/><span>ミックスリストを読み込み中…<span className="block max-w-64 truncate text-white/70">{openingMix}</span></span></div>}
       <TopProgressBar isLoading={loading || loadingMore || !!openingMix} />
       {/* ナビゲーションバー: 常に上部に固定しつつ、コンテンツと被らないようにする */}
-      <div className="w-full shrink-0 sticky top-0 z-50 bg-white">
+      <div className="app-header-wrap w-full shrink-0 sticky top-0 z-50 bg-white">
         <Navbar
           onSearch={handleSearch}
           googleLinked={!!userInfo}
@@ -1145,6 +1147,9 @@ export default function MainApp() {
               className="w-full"
             >
               {view==='search'&&searchQuery&&<div className="mobile-search-filters no-scrollbar" aria-label="検索結果の絞り込み">{['すべて','ショート','未視聴','視聴済み','動画'].map(filter=><button type="button" key={filter} aria-pressed={filter==='ショート'?searchParams.get('type')==='shorts':filter==='動画'?searchParams.get('type')==='video':filter==='すべて'?(!searchParams.get('type')&&mobileSearchFilter==='すべて'):mobileSearchFilter===filter} onClick={()=>{if(filter==='ショート'||filter==='動画'||filter==='すべて'){const next=new URLSearchParams(searchParams);if(filter==='すべて')next.delete('type');else next.set('type',filter==='ショート'?'shorts':'video');navigate('/results?'+next);}else setMobileSearchFilter(filter);}}>{filter}</button>)}</div>}
+              {view === 'home' && !displayPrefs.classicLayout && (
+                <GlassHome history={watchHistory} videos={loading ? [] : videos} onPlay={handleVideoSelect} />
+              )}
               {/* カテゴリーバー（ホーム ＆ 検索画面のみ） */}
               {view === 'home' && googleStatusReady && !userInfo && !displayPrefs.hideCategories && (
                 <CategoryBar

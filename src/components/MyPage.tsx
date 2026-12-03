@@ -203,7 +203,7 @@ export default function MyPage(props: Props) {
       )}
       <TransportSettings />
       <ThemeSettings />
-      <p className="my-4"><Link className="underline" to="/settings">表示・再生設定（サイズ・ショートなど10項目）</Link> · <Link className="underline" to="/announcements">お知らせ</Link></p>
+      <p className="my-4"><Link className="underline" to="/settings">表示・再生設定（画面の配置・サイズなど）</Link> · <Link className="underline" to="/announcements">お知らせ</Link></p>
       <dialog
         ref={dialog}
         className="profile-dialog"
