@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react';
-export const displayDefaults={thumbnailSize:'normal',playerSize:'normal',textSize:'normal',density:'normal',hideShorts:false,hideCategories:false,hideAvatars:false,hideViews:false,hideDates:false,reduceMotion:false};
+export const displayDefaults={classicLayout:false,thumbnailSize:'normal',playerSize:'normal',textSize:'normal',density:'normal',hideShorts:false,hideCategories:false,hideAvatars:false,hideViews:false,hideDates:false,reduceMotion:false};
 export type DisplayPreferences=typeof displayDefaults;
 const key='xerox_display_preferences_v1';
 let current={...displayDefaults};
