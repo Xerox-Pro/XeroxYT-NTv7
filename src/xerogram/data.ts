@@ -2,8 +2,9 @@ import { createStore, del, delMany, get, keys, set } from 'idb-keyval';
 
 export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; links?: {id?: string; url: string; title?: string}[]; followers?: number; following?: number; follows?: boolean; blocked?: boolean; closeFriend?: boolean; postsMuted?: boolean; storiesMuted?: boolean; private?: boolean };
 export type Account = { slot: string; user: Person; cache: string };
+export type Place = { id: string; title: string; detail?: string };
 export type Asset = { image?: string; video?: string };
-export type Post = Asset & { id: string; pk: string; user?: Person; caption?: string; taggedPeople?: Person[]; place?: {id: string; title: string}; liked?: boolean; saved?: boolean; likes?: number; items?: Asset[]; expires?: string };
+export type Post = Asset & { id: string; pk: string; user?: Person; caption?: string; taggedPeople?: Person[]; place?: Place; liked?: boolean; saved?: boolean; likes?: number; items?: Asset[]; expires?: string };
 export type Message = Asset & { id: string; audio?: string; link?: { url: string; title?: string }; user: string; text?: string; type?: string; revision?: string; date: string; reply?: string; shared?: Post; reactions?: { user: string; emoji: string }[] };
 export type Thread = { id: string; title: string; group?: boolean; unread?: boolean; preview?: string; person?: Person };
 export type TextRow = { id: string; text: string; user?: Person; liked?: boolean; likes?: number };

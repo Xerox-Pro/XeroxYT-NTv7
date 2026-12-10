@@ -267,6 +267,24 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_photo_post_resolves_a_selected_location_before_upload(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        location = SimpleNamespace(pk=42)
+        cl.location_info_v1.return_value = location
+        cl.photo_upload.return_value = {"pk": "77", "id": "77_11"}
+        image = BytesIO()
+        Image.new("RGB", (16, 16)).save(image, "JPEG")
+        photos = [base64.b64encode(image.getvalue()).decode()]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("upload_post", slot="a", photos=photos, location="42", text="New post")
+            self.assertEqual(response.json["id"], "77_11")
+            self.assertEqual(self.post("upload_post", slot="a", photos=photos, location="42_11").status_code, 400)
+        cl.location_info_v1.assert_called_once_with(42)
+        cl.photo_upload.assert_called_once()
+        self.assertEqual(cl.photo_upload.call_args.args[1], "New post")
+        self.assertEqual(cl.photo_upload.call_args.kwargs, {"location": location})
+
     def test_caption_edit_keeps_the_existing_location_and_account_tags(self):
         self.cookie()
         cl = Mock(spec=x.Client)

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, MapPin } from 'lucide-react';
 import AppPicker, { AppIcon } from './AppPicker';
 import { clearCache, forgetPage, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
-import type { Account, Args, Asset, Message, Page, Person, Post, TextRow, Thread } from './data';
+import type { Account, Args, Asset, Message, Page, Person, Place, Post, TextRow, Thread } from './data';
 
 const tabs = [
   ['feed', 'ホーム', Home], ['search', '検索', Compass], ['reels', 'リール', Clapperboard],
@@ -90,6 +90,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [relationship, setRelationship] = useState<boolean>();
   const [photos, setPhotos] = useState(false);
+  const [postPlace, setPostPlace] = useState<Place | null>(null);
+  const [placeResults, setPlaceResults] = useState<Place[] | null>(null);
   const [group, setGroup] = useState(false);
   const [members, setMembers] = useState<Person[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -277,8 +279,13 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         ? thread ? 'send_video' : screen.op === 'stories' ? 'upload_story_video' : screen.op === 'reels' ? 'upload_reel' : 'upload_video'
         : thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
       const uploadData = hasAudio ? {audio: payload[0]} : hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
-      await action<Message | Post>(op, { ...uploadData, text: values.get('caption') || '', id: args.id }, result => {
+      await action<Message | Post>(op, {
+        ...uploadData, text: values.get('caption') || '', id: args.id,
+        location: screen.op === 'feed' ? postPlace?.id : undefined,
+      }, result => {
         setPhotos(false);
+        setPostPlace(null);
+        setPlaceResults(null);
         if (screen.op === 'stories') void load();
         else updateItems(items => [result, ...items.filter(item => (item as Message | Post).id !== result.id)]);
       });
@@ -420,7 +427,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       }}><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'チャット'}</strong></button>;
     });
     if (screen.op === 'search_places') return rows.map(item => {
-      const place = item as {id:string; title:string; detail?:string};
+      const place = item as Place;
       return <button className="xg-row" key={place.id} onClick={() => show('place', place.title, place.id)}>
         <strong>{place.title}</strong><small>{place.detail}</small>
       </button>;
@@ -635,7 +642,11 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       }}>選択した {members.length} 人でグループ作成</button>}
     </>}
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
-    {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
+    {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => {
+      setPostPlace(null);
+      setPlaceResults(null);
+      setPhotos(!photos);
+    }}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op==='stories' && <button className="xg-shortcut" onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリーを見る</button>}
     {screen.op === 'inbox' && <form className="xg-inbox-tools" onSubmit={event => {
       event.preventDefault();
@@ -767,6 +778,25 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {photos && <form className="xg-compose" onSubmit={upload}>
       <input name="photos" type="file" accept={ownProfile ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
       {!thread && !ownProfile && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
+      {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
+        <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>
+        <button type="button" disabled={sending} onClick={() => { setPostPlace(null); setPlaceResults(null); }}>場所タグを外す</button>
+      </div> : <div>
+        <div className="xg-inbox-tools">
+          <input name="placeQuery" aria-label="投稿に付ける場所" maxLength={100} placeholder="場所を追加"/>
+          <button type="button" disabled={sending} onClick={event => {
+            const form = event.currentTarget.form;
+            if (!form) return;
+            const query = String(new FormData(form).get('placeQuery') || '').trim();
+            if (query) void action<Page>('search_places', {query}, result => setPlaceResults(result.items as Place[]));
+          }}>場所を検索</button>
+        </div>
+        {placeResults?.length === 0 && <p role="status">場所が見つかりませんでした。</p>}
+        {placeResults?.map(place => <button className="xg-row" type="button" key={place.id}
+          onClick={() => { setPostPlace(place); setPlaceResults(null); }}>
+          <strong>{place.title}</strong> {place.detail && <small>{place.detail}</small>}
+        </button>)}
+      </div>)}
       <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>

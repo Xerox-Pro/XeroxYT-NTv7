@@ -308,6 +308,11 @@ def page(items, cursor=None):
     return {"items": items, "cursor": cursor or ""}
 
 
+def upload_location(cl, body):
+    location_id = field(body, "location", 100, r"[1-9][0-9]*", optional=True)
+    return {"location": cl.location_info_v1(int(location_id))} if location_id else {}
+
+
 def upload_photo(cl, op, body):
     photos = body.get("photos")
     max_count = 6 if op == "upload_post" else 1
@@ -336,7 +341,8 @@ def upload_photo(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         if op == "upload_story":
             return media(cl.photo_upload_to_story(paths[0], caption=caption))
-        result = cl.photo_upload(paths[0], caption) if len(paths) == 1 else cl.album_upload(paths, caption)
+        location = upload_location(cl, body)
+        result = cl.photo_upload(paths[0], caption, **location) if len(paths) == 1 else cl.album_upload(paths, caption, **location)
         return media(result)
 
 
@@ -366,7 +372,8 @@ def upload_video(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
                   "upload_story_video": cl.video_upload_to_story}[op]
-        return media(method(path, caption, thumbnail=cover))
+        location = upload_location(cl, body) if op == "upload_video" else {}
+        return media(method(path, caption, thumbnail=cover, **location))
 
 
 def dispatch(cl, op, body):
