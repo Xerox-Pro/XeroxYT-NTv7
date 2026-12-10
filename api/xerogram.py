@@ -623,6 +623,10 @@ def dispatch(cl, op, body):
         thread_id = int(field(body, "thread", 100, r"[0-9]+"))
         media_type = field(body, "type", 10, r"(photo|video)")
         return message(cl.direct_media_share(ident(body), thread_ids=[thread_id], media_type=media_type))
+    if op == "thread_media":
+        thread_id = int(field(body, "id", 100, r"[0-9]+"))
+        items = [media(item) for item in cl.direct_media(thread_id, amount=20)]
+        return page([item for item in items if item["image"] or item["video"]])
     if op == "thread":
         thread_id = ident(body)
         params = {"direction": "older", "limit": "20", "visual_message_return_type": "unseen"}

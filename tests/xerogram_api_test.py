@@ -502,6 +502,16 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("remove_profile_link", slot="a", id="24_25").status_code, 400)
         cl.remove_bio_links.assert_called_once_with([23])
 
+    def test_thread_media_reads_recent_attachments_from_the_selected_conversation(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.direct_media.return_value = [{"id": "7", "thumbnail_url": "https://media.cdninstagram.com/photo.jpg"}]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            result = self.post("thread_media", slot="a", id="44")
+            self.assertEqual(result.json["items"][0]["image"], "https://media.cdninstagram.com/photo.jpg")
+            self.assertEqual(self.post("thread_media", slot="a", id="44_11").status_code, 400)
+        cl.direct_media.assert_called_once_with(44, amount=20)
+
     def test_call_notifications_use_separate_mute_methods(self):
         self.cookie()
         cl = Mock(spec=x.Client)

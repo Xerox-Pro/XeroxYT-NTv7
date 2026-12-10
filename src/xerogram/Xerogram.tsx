@@ -123,7 +123,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -460,6 +460,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   function content(): ReactNode {
     if (!page) return busy ? <div aria-label="読み込み中" role="status" className="xg-skeleton" /> : null;
     const rows = page.items;
+    if (screen.op === 'thread_media') return rows.map((item, index) => {
+      const asset = item as Post;
+      return <article className="xg-post" key={`${asset.id}:${index}`}>
+        <div className="xg-assets"><Media asset={asset} label="共有された写真・動画" onRefresh={() => void load()}/></div>
+      </article>;
+    });
     if (screen.op === 'search_messages') return rows.map(item => {
       const row = item as {id: string; thread: string; title: string; text: string};
       return <button className="xg-row xg-inbox-row" key={`${row.thread}:${row.id}`}
@@ -744,6 +750,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {thread && <details className="xg-thread-settings">
       <summary><Settings size={16} aria-hidden="true"/> 会話の設定</summary>
       <div className="xg-actions">
+        <button onClick={() => show('thread_media', '最近共有された写真・動画', String(args.id))}>共有された写真・動画</button>
         {page?.group && <button onClick={() => open({op:'search',label:'メンバーを追加',args:{
           threadId:args.id,threadTitle:page.title || screen.label,excluded:page.users?.map(person=>person.id),
         }})}>メンバーを追加</button>}
