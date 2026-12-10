@@ -1,24 +1,9 @@
-const defaultOrigin = 'https://yt.chocolatemoo53.com';
+import { mediaUrl, parseInvidiousStreams, providerOrigins, rewriteHlsPlaylist } from '../../src/lib/invidiousStreams.mjs';
+
+const defaultOrigin = providerOrigins[0];
 const headers = {'Cache-Control': 'no-store'};
 const maxDownload = 100 * 1024 * 1024;
 const failure = (status, error) => Response.json({error}, {status, headers});
-
-function mediaUrl(value, origin) {
-  if (typeof value !== 'string' || value.length > 12000) return null;
-  try {
-    const url = new URL(value, origin);
-    if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
-    if (url.hostname.endsWith('.googlevideo.com') && /^\/(?:videoplayback|api\/manifest\/)/.test(url.pathname)) return url;
-    if ((url.origin === origin || url.hostname === 'www.youtube.com') && url.pathname.startsWith('/api/manifest/')) return url;
-  } catch {}
-  return null;
-}
-
-function proxyPath(url, kind, mime = '') {
-  const query = new URLSearchParams({url: url.href, kind});
-  if (mime) query.set('mime', mime);
-  return '/api/media-track?' + query;
-}
 
 async function fetchMedia(url, origin, range, signal) {
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
@@ -38,35 +23,14 @@ async function resolveStreams(id, origin, signal) {
   const upstream = await fetch(new URL('/api/v1/videos/' + id, origin), {
     headers: {Accept: 'application/json'},
     signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
-    redirect: 'error',
+    redirect: 'manual',
   });
   if (!upstream.ok) return failure(upstream.status === 404 ? 404 : 502, 'Stream provider unavailable');
   const data = await upstream.json();
-  if (data.error || data.isListed === false || data.paid || data.premium || Number(data.ageLimit) > 0 || data.ageRestricted || data.requiresAuthentication) {
-    return failure(403, 'Stream unavailable');
-  }
-  const videoStreams = [];
-  const audioStreams = [];
-  const groups = [[data.formatStreams, false], [data.adaptiveFormats, true]];
-  for (const [formats, adaptive] of groups) {
-    if (!Array.isArray(formats)) continue;
-    for (const format of formats.slice(0, 100)) {
-      const url = mediaUrl(format?.url, origin);
-      const type = /^(video\/(?:mp4|webm)|audio\/(?:mp4|webm|mpeg))(?:;\s*codecs="([\w., -]+)")?$/.exec(format?.type || '');
-      if (!url || !type) continue;
-      const [, mimeType, codec] = type;
-      const track = {url: url.href, mimeType, codec, bitrate: Number(format.bitrate) || 0, downloadUrl: proxyPath(url, 'download', mimeType)};
-      if (mimeType.startsWith('audio/')) {
-        audioStreams.push(track);
-      } else {
-        const height = Number(/^(\d+)p/.exec(format.qualityLabel || format.resolution)?.[1] || format.height);
-        if (height > 0 && height <= 4320) videoStreams.push({...track, height, fps: Number(format.fps) || 0, videoOnly: adaptive});
-      }
-    }
-  }
-  const hls = mediaUrl(data.hlsUrl, origin);
-  if (!videoStreams.length && !hls) return failure(502, 'No playable formats');
-  return Response.json({videoStreams, audioStreams, hls: hls && proxyPath(hls, 'hls')}, {headers});
+  const streams = parseInvidiousStreams(data, origin);
+  if (!streams) return failure(403, 'Stream unavailable');
+  if (!streams.videoStreams.length && !streams.hls) return failure(502, 'No playable formats');
+  return Response.json(streams, {headers});
 }
 
 async function serveTrack(request, query, origin) {
@@ -82,15 +46,7 @@ async function serveTrack(request, query, origin) {
   const type = upstream.headers.get('Content-Type') || '';
   if (kind === 'hls' && (/mpegurl/i.test(type) || url.pathname.includes('/manifest/'))) {
     const playlist = await upstream.text();
-    if (playlist.length > 2_000_000 || !playlist.startsWith('#EXTM3U')) return failure(502, 'Invalid HLS playlist');
-    function rewrite(value) {
-      const target = mediaUrl(new URL(value, upstream.url || url).href, origin);
-      if (!target) throw new Error('Invalid playlist URL');
-      return proxyPath(target, 'hls');
-    }
-    const rewritten = playlist.split(/\r?\n/).map(line =>
-      !line || line.startsWith('#') ? line.replace(/URI="([^"]+)"/g, (_, value) => 'URI="' + rewrite(value) + '"') : rewrite(line)
-    ).join('\n');
+    const rewritten = rewriteHlsPlaylist(playlist, upstream.url || url);
     return new Response(rewritten, {headers: {...headers, 'Content-Type': 'application/vnd.apple.mpegurl'}});
   }
 

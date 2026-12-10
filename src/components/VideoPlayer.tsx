@@ -156,7 +156,7 @@ export default function VideoPlayer({
   const [manifest,setManifest]=useState<{id:string;revision:number;data:any}|null>(null);
   const [downloadStatus,setDownloadStatus]=useState('');
   const [preferHls,setPreferHls]=useState(false);
-  const [streamSource,setStreamSource]=useState<{id:string;url:string;revision:number;audioUrl?:string|null;hls?:boolean;height?:number;video?:any;audio?:any}|null>(null);
+  const [streamSource,setStreamSource]=useState<{id:string;url:string;revision:number;audioUrl?:string|null;hls?:boolean;hlsMaster?:string|null;height?:number;video?:any;audio?:any}|null>(null);
   const [streamError,setStreamError]=useState('');
   const [streamRevision,setStreamRevision]=useState(0);
   const streamRequestId=useRef(0);
@@ -442,7 +442,7 @@ export default function VideoPlayer({
   useEffect(()=>{
     const video=nativeVideoRef.current;
     if(!video||!streaming||streamError||!streamSource?.hls)return;
-    return attachHls(video,streamSource.url,()=>setStreamError('HLSを再生できませんでした。'),playerPreferences.quality);
+    return attachHls(video,streamSource.url,()=>setStreamError('HLSを再生できませんでした。'),playerPreferences.quality,streamSource.hlsMaster);
   },[streamSource,streaming,streamError,playerPreferences.quality]);
   useEffect(()=>{setDownloadStatus('');},[videoId]);
   const recordNative=(media:HTMLVideoElement)=>{

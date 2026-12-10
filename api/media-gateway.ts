@@ -14,9 +14,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const controller = new AbortController();
   res.once('close', () => controller.abort());
   const request = new Request(url, {method: req.method, headers: req.headers as HeadersInit, signal: controller.signal});
-  const response = await handleMediaRequest(request, process.env);
+  const token = process.env.MEDIA_RELAY_TOKEN;
+  let response;
+  if (token && url.pathname === '/api/media-track' && req.method === 'GET') {
+    const relay = new URL(url.pathname + url.search, 'https://xeroxyt-ntv7-media.xeroxapps.workers.dev');
+    const headers = new Headers({Authorization: 'Bearer ' + token});
+    const range = request.headers.get('Range');
+    if (range) headers.set('Range', range);
+    try {
+      response = await fetch(relay, {headers, redirect: 'manual', signal: controller.signal});
+    } catch {
+      response = new Response(null, {status: 502});
+    }
+  } else {
+    response = await handleMediaRequest(request, process.env);
+  }
   if (!response) return res.writeHead(404).end();
-  res.writeHead(response.status, Object.fromEntries(response.headers));
+  const responseHeaders: Record<string, string> = {'Cache-Control': 'no-store'};
+  for (const name of ['Content-Type', 'Content-Range', 'Accept-Ranges', 'X-Content-Type-Options']) {
+    const value = response.headers.get(name);
+    if (value) responseHeaders[name] = value;
+  }
+  res.writeHead(response.status, responseHeaders);
   if (!response.body) return res.end();
   await pipeline(Readable.fromWeb(response.body as any), res).catch(() => res.destroy());
 }
