@@ -351,6 +351,17 @@ def dispatch(cl, op, body):
             items, next_id = cl.hashtag_medias_paginated(query[1:], amount=20, end_cursor=cursor or None)
             return page([media(item) for item in items], next_id)
         return page([person(row) for row in cl.search_users(query, count=20)])
+    if op == "search_places":
+        results = cl.location_search_name(field(body, "query", 100))
+        return page([{"id": str(item.pk), "title": item.name, "detail": item.city or item.address}
+                     for item in results[:25] if item.pk])
+    if op == "place":
+        items, next_id = cl.location_medias_v1_chunk(int(field(body, "id", 100, r"[0-9]+")),
+                                                    max_amount=24, max_id=cursor)
+        return page([media(item) for item in items], next_id)
+    if op == "tagged":
+        items, next_id = cl.usertag_medias_paginated_v1(ident(body), amount=18, end_cursor=cursor)
+        return page([media(item) for item in items], next_id)
     if op == "suggestions":
         return page([person(row) for row in cl.fbsearch_suggested_profiles(str(cl.user_id))[:30]])
     if op == "post":
@@ -435,12 +446,21 @@ def dispatch(cl, op, body):
     if op in ("pin_post", "unpin_post"):
         method = cl.media_pin if op == "pin_post" else cl.media_unpin
         return {"ok": bool(method(ident(body).split("_", 1)[0]))}
-    if op == "inbox":
-        threads, next_id = cl.direct_threads_chunk(thread_message_limit=1, cursor=cursor or None)
+    if op in ("inbox", "pending_inbox", "share_post_targets"):
+        if op == "pending_inbox":
+            threads, next_id = cl.direct_pending_chunk(cursor=cursor or None)
+        else:
+            threads, next_id = cl.direct_threads_chunk(thread_message_limit=1, cursor=cursor or None)
         return page([{"id": str(row.id), "title": row.thread_title, "group": row.is_group,
                       "date": row.last_activity_at.isoformat(), "unread": row.read_state == 1,
                       "person": person(row.users[0]) if len(row.users) == 1 else None,
                       "preview": row.messages[0].text if row.messages and not row.messages[0].is_shh_mode else None} for row in threads], next_id)
+    if op == "approve_chat":
+        return {"ok": bool(cl.direct_pending_approve(int(field(body, "id", 100, r"[0-9]+"))))}
+    if op == "share_post":
+        thread_id = int(field(body, "thread", 100, r"[0-9]+"))
+        media_type = field(body, "type", 10, r"(photo|video)")
+        return message(cl.direct_media_share(ident(body), thread_ids=[thread_id], media_type=media_type))
     if op == "thread":
         thread_id = ident(body)
         params = {"direction": "older", "limit": "20", "visual_message_return_type": "unseen"}
@@ -519,6 +539,11 @@ def dispatch(cl, op, body):
         return page([{"id": str(row.pk).split(":")[-1], "title": row.title} for row in items])
     if op == "highlight":
         return page([media(row) for row in cl.highlight_info_v1(ident(body)).items])
+    if op == "rename_highlight":
+        updated = cl.highlight_change_title(ident(body), field(body, "title", 64))
+        return {"title": updated.title}
+    if op == "delete_highlight":
+        return {"ok": bool(cl.highlight_delete(ident(body)))}
     if op == "notes":
         return page([{"id": str(row.id), "text": row.text, "user": person(row.user) if row.user else None}
                      for row in cl.get_notes()])

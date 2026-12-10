@@ -98,8 +98,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const args = screen.args || {};
   const thread = screen.op === 'thread';
   const newChat = screen.op === 'new_chat';
-  const enabled = !newChat && (screen.op !== 'search' || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes'].includes(screen.op);
+  const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
+  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -268,6 +268,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           })}>{liked ? '♥ いいね済み' : '♡ いいね'}</button>
           <button onClick={() => open({op:'comments', label:'コメント', args:{id:post.id, ownPost:post.user?.id===account.user.id}})}>コメント</button>
           <button onClick={() => show('post_likers', 'いいね一覧', post.id)}>いいね一覧</button>
+          <button onClick={() => open({op:'share_post_targets', label:'DMで共有', args:{
+            id:post.id, type:post.video ? 'video' : 'photo',
+          }})}>DMで共有</button>
           <button disabled={sending} aria-pressed={!!(saved[post.id] ?? (post.saved || screen.op === 'saved'))} onClick={() => {
             const value = saved[post.id] ?? (post.saved || screen.op === 'saved');
             void action(value ? 'unsave' : 'save', { id: post.id }, () => {
@@ -305,6 +308,28 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   function content(): ReactNode {
     if (!page) return busy ? <div aria-label="読み込み中" role="status" className="xg-skeleton" /> : null;
     const rows = page.items;
+    if (screen.op === 'pending_inbox') return rows.map(item => {
+      const row = item as Thread;
+      return <article className="xg-text-row" key={row.id}>
+        <div className="xg-person"><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'メッセージ'}</strong></div>
+        <p>{row.preview}</p>
+        <button className="xg-shortcut" disabled={sending}
+          onClick={() => void action('approve_chat', {id:row.id}, () => show('thread', row.title || 'チャット',row.id))}>承認して開く</button>
+      </article>;
+    });
+    if (screen.op === 'share_post_targets') return rows.map(item => {
+      const row = item as Thread;
+      return <button className="xg-row xg-inbox-row" key={row.id} disabled={sending} onClick={() => {
+        const title=row.title || row.person?.username || 'この会話';
+        if(window.confirm(title+'に投稿を共有しますか？'))void action('share_post',{id:args.id,type:args.type,thread:row.id},back);
+      }}><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'チャット'}</strong></button>;
+    });
+    if (screen.op === 'search_places') return rows.map(item => {
+      const place = item as {id:string; title:string; detail?:string};
+      return <button className="xg-row" key={place.id} onClick={() => show('place', place.title, place.id)}>
+        <strong>{place.title}</strong><small>{place.detail}</small>
+      </button>;
+    });
     if (screen.op === 'inbox') return rows.filter(item => ((item as Thread).title || '').toLowerCase().includes(filter.toLowerCase())).map(item => {
       const row = item as Thread;
       return <button className="xg-row xg-inbox-row" key={row.id} aria-current={activeThread === row.id ? 'true' : undefined} onClick={() => show('thread', row.title || 'チャット', row.id)}>
@@ -385,7 +410,18 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     });
     if (screen.op === 'highlights') return rows.map(item => {
       const row = item as {id: string; title: string};
-      return <button className="xg-row" key={row.id} onClick={() => show('highlight', row.title, row.id)}>{row.title}</button>;
+      return <article className="xg-text-row" key={row.id}>
+        <button className="xg-row" onClick={() => show('highlight', row.title, row.id)}>{row.title}</button>
+        {args.id===account.user.id && <div className="xg-actions">
+          <button disabled={sending} onClick={() => {
+            const title=window.prompt('ハイライト名',row.title);
+            if(title?.trim())void action('rename_highlight',{id:row.id,title},()=>void load());
+          }}>名前を変更</button>
+          <button disabled={sending} onClick={() => {
+            if(window.confirm('このハイライトを削除しますか？'))void action('delete_highlight',{id:row.id},()=>void load());
+          }}>削除</button>
+        </div>}
+      </article>;
     });
     if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
       const person = item as Person;
@@ -408,12 +444,12 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       <button onClick={() => void load()} disabled={busy || !enabled} aria-label="更新"><RefreshCw size={18}/></button>
     </header>
     {error && <p className="xg-error" role="alert">{error}</p>}
-    {screen.op === 'search' && <form className="xg-search" onSubmit={event => {
+    {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
-      if (query && query !== args.query) open({ op: 'search', label: '検索', args: { query } });
+      if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { query } });
     }}>
-      <input aria-label="アカウントまたはハッシュタグ" name="query" type="search" placeholder="アカウント名・#ハッシュタグ" defaultValue={String(args.query || '')} maxLength={100} required/>
+      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':'アカウント名・#ハッシュタグ'} defaultValue={String(args.query || '')} maxLength={100} required/>
       <button type="submit">検索</button>
     </form>}
     {screen.op === 'search' && <>
@@ -425,8 +461,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         if (title !== null) void action<{id: string}>('start_chat', {users:members.map(member => member.id), title}, result => show('thread', title || 'グループ', result.id));
       }}>選択した {members.length} 人でグループ作成</button>}
     </>}
+    {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
-    {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button></div>}
+    {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
     {thread && <div className="xg-actions">
       <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
       <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>
@@ -451,6 +488,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           <button onClick={() => show('following', 'フォロー中', page.user.id)}>フォロー中 {page.user.following}</button>
           <button onClick={() => show('highlights', 'ハイライト', page.user.id)}>ハイライト</button>
           <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
+          <button onClick={() => show('tagged', 'タグ付けされた投稿', page.user.id)}>タグ付け</button>
           {account.user.id === page.user.id ? <>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
             <button onClick={() => open({op:'collections', label:'コレクション'})}>コレクション</button>
