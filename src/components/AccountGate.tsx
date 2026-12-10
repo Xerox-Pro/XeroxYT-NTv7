@@ -195,35 +195,47 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   sync.current = async () => {
     const u = active.current;
     if (!u || !serverAuthenticated.current || sending.current || !cache.current.dirty) return;
-    if ((cache.current.syncAfter ?? Infinity) > Date.now()) {
-      scheduleHistorySave();
-      return;
-    }
     sending.current = true;
-    const snapshot = cache.current;
-    // Persist the next eligible write before sending, including across a reload.
-    cache.current = {...snapshot, syncAfter: Date.now() + historySaveInterval};
-    persist(u);
     const epoch = authEpoch.current;
     const isCurrent = () => authEpoch.current === epoch && active.current?.id === u.id;
+    const cooldownKey = accountKey(u.id) + '_next_save';
+    const save = async () => {
+      if (!isCurrent() || !serverAuthenticated.current || !cache.current.dirty) return;
+      const sharedDeadline = read<number>(cooldownKey, 0);
+      const deadline = Math.max(cache.current.syncAfter ?? 0, Number.isFinite(sharedDeadline) ? sharedDeadline : 0);
+      if (deadline > Date.now()) {
+        cache.current.syncAfter = deadline;
+        persist(u);
+        return;
+      }
+      const snapshot = cache.current;
+      // Reserve the next write before releasing this browser's account lock.
+      cache.current = {...snapshot, syncAfter: Date.now() + historySaveInterval};
+      localStorage.setItem(cooldownKey, JSON.stringify(cache.current.syncAfter));
+      persist(u);
+      try {
+        const result = await api('/history', 'PUT', { history: snapshot.history, version: snapshot.version });
+        if (!isCurrent()) return;
+        cache.current = { ...cache.current, version: result.version, dirty: cache.current.history !== snapshot.history };
+        persist(u); setMessage('');
+      } catch (err: any) {
+        if (!isCurrent()) return;
+        if(err.status===401)serverAuthenticated.current=false;
+        if (err.status === 409) {
+          try {
+            const remote = await api('/history');
+            if (!isCurrent()) return;
+            cache.current = { ...cache.current, history: merge(cache.current.history, remote.history), version: remote.version, dirty: true };
+            localStorage.setItem(LEGACY_KEY, JSON.stringify(cache.current.history)); persist(u);
+            window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: cache.current.history }));
+            setMessage('他の端末の履歴と統合しました。更新すると表示に反映されます。');
+          } catch { if (isCurrent()) setMessage('履歴は端末に保存されています。同期を再試行します。'); }
+        } else setMessage('履歴は端末に保存されています。同期を再試行します。');
+      }
+    };
     try {
-      const result = await api('/history', 'PUT', { history: snapshot.history, version: snapshot.version });
-      if (!isCurrent()) return;
-      cache.current = { ...cache.current, version: result.version, dirty: cache.current.history !== snapshot.history };
-      persist(u); setMessage('');
-    } catch (err: any) {
-      if (!isCurrent()) return;
-      if(err.status===401)serverAuthenticated.current=false;
-      if (err.status === 409) {
-        try {
-          const remote = await api('/history');
-          if (!isCurrent()) return;
-          cache.current = { ...cache.current, history: merge(cache.current.history, remote.history), version: remote.version, dirty: true };
-          localStorage.setItem(LEGACY_KEY, JSON.stringify(cache.current.history)); persist(u);
-          window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: cache.current.history }));
-          setMessage('他の端末の履歴と統合しました。更新すると表示に反映されます。');
-        } catch { if (isCurrent()) setMessage('履歴は端末に保存されています。同期を再試行します。'); }
-      } else setMessage('履歴は端末に保存されています。同期を再試行します。');
+      if (navigator.locks) await navigator.locks.request(cooldownKey, save);
+      else await save();
     } finally {
       sending.current = false;
       scheduleHistorySave();
