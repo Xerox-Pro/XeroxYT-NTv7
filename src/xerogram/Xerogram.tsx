@@ -279,6 +279,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         await action('change_highlight_cover', {id:args.id, photos:payload}, () => {
           setPhotos(false);
           setCoverUpdated(true);
+          void load();
         });
         return;
       }
@@ -616,13 +617,14 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       </article>;
     });
     if (screen.op === 'highlights') return rows.map(item => {
-      const row = item as {id: string; title: string};
+      const row = item as {id: string; title: string; coverImage?: string};
       return <article className="xg-text-row" key={row.id}>
         <button className="xg-row" disabled={sending} onClick={() => {
           if(args.story) {
             void action('add_highlight_story',{id:row.id,story:args.story}, () => open({op:'highlight',label:row.title,args:{id:row.id,own:true}}));
           } else open({op:'highlight',label:row.title,args:{id:row.id,own:args.id===account.user.id}});
-        }}>{row.title}</button>
+        }}>{row.coverImage && <img className="xg-highlight-cover" src={row.coverImage} alt="" loading="lazy"
+          referrerPolicy="no-referrer"/>}{row.title}</button>
         {!args.story && args.id===account.user.id && <div className="xg-actions">
           <button disabled={sending} onClick={() => {
             const title=window.prompt('ハイライト名',row.title);
@@ -721,6 +723,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       <button className="xg-shortcut" type="submit">検索</button>
     </form>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
+    {screen.op === 'highlight' && page?.coverImage && <img className="xg-highlight-cover xg-highlight-detail-cover"
+      src={page.coverImage} alt="ハイライトのカバー" referrerPolicy="no-referrer"/>}
     {ownHighlight && <button className="xg-shortcut" onClick={() => {
       setCoverUpdated(false);
       setPhotos(value => !value);

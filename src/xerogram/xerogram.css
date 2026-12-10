@@ -60,6 +60,8 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-post-management summary{display:flex;align-items:center;gap:.3rem;width:fit-content;min-height:36px;padding:.35rem .65rem;color:var(--xg-accent);border-radius:.55rem;font-size:.84rem;cursor:pointer}
 .xg-post-management summary:hover,.xg-post-management[open] summary{background:var(--xg-soft)}
 .xg-post-management > .xg-actions{padding:.35rem 0}
+.xg-highlight-cover{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;flex:none}
+.xg-highlight-detail-cover{margin:.5rem .9rem 0}
 .xg-post-tags{margin:.25rem 0}
 .xg-post-tags summary{width:fit-content;padding:.35rem .25rem;color:var(--xg-accent);cursor:pointer}
 .xg-post-tags .xg-person{min-width:0;overflow-wrap:anywhere}

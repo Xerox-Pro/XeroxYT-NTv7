@@ -177,6 +177,21 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("change_avatar", slot="a", photos=[payload, payload]).status_code, 400)
         cl.account_change_picture.assert_called_once()
 
+    def test_highlight_endpoints_expose_only_allowed_cover_images(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cover = "https://media.cdninstagram.com/cover.jpg"
+        highlight = SimpleNamespace(pk="44", title="Weekend", items=[], cover_media={
+            "cropped_image_version": {"url": cover}, "full_image_version": {"url": "https://example.com/full.jpg"},
+        })
+        cl.user_highlights_v1.return_value = [highlight]
+        cl.highlight_info_v1.return_value = highlight
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("highlights", slot="a", id="11").json["items"][0]["coverImage"], cover)
+            self.assertEqual(self.post("highlight", slot="a", id="44").json["coverImage"], cover)
+            highlight.cover_media["cropped_image_version"]["url"] = "https://example.com/bad.jpg"
+            self.assertIsNone(self.post("highlight", slot="a", id="44").json["coverImage"])
+
     def test_highlight_cover_uses_one_normalized_image_and_the_selected_id(self):
         self.cookie()
         cl = Mock(spec=x.Client)

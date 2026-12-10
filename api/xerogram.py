@@ -308,6 +308,17 @@ def page(items, cursor=None):
     return {"items": items, "cursor": cursor or ""}
 
 
+def highlight_cover_url(item):
+    cover = item.cover_media or {}
+    for key in ("cropped_image_version", "full_image_version"):
+        image = cover.get(key)
+        if isinstance(image, dict):
+            url = media_url(image.get("url"))
+            if url:
+                return url
+    return None
+
+
 def upload_location(cl, body):
     location_id = field(body, "location", 100, r"[1-9][0-9]*", optional=True)
     return {"location": cl.location_info_v1(int(location_id))} if location_id else {}
@@ -701,9 +712,11 @@ def dispatch(cl, op, body):
         return page([person(item) for item in items], next_id)
     if op == "highlights":
         items = cl.user_highlights_v1(ident(body), amount=20)
-        return page([{"id": str(row.pk).split(":")[-1], "title": row.title} for row in items])
+        return page([{"id": str(row.pk).split(":")[-1], "title": row.title, "coverImage": highlight_cover_url(row)}
+                     for row in items])
     if op == "highlight":
-        return page([media(row) for row in cl.highlight_info_v1(ident(body)).items])
+        highlight = cl.highlight_info_v1(ident(body))
+        return {**page([media(row) for row in highlight.items]), "coverImage": highlight_cover_url(highlight)}
     if op == "create_highlight":
         title = field(body, "title", 64)
         item = cl.highlight_create(title, [ident(body, "story")])
