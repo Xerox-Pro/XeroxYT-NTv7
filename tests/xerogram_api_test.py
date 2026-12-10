@@ -276,6 +276,24 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_not_called()
         cl.direct_thread_unmute.assert_not_called()
 
+    def test_dm_attachments_use_normalized_library_media_urls(self):
+        cdn = "https://media.cdninstagram.com/"
+        base = {"item_id": "7", "user_id": "11", "timestamp": 1720000000000000}
+        from instagrapi.extractors import extract_direct_message
+        voice = extract_direct_message({**base, "item_type": "voice_media", "voice_media": {
+            "media": {"id": "8", "media_type": 11, "audio": {"audio_src": cdn + "voice.m4a"}},
+        }})
+        self.assertEqual(x.message(voice)["audio"], cdn + "voice.m4a")
+        attachment = extract_direct_message({**base, "item_type": "media", "media": {
+            "id": "9", "media_type": 2,
+            "image_versions2": {"candidates": [{"url": cdn + "preview.jpg", "height": 120, "width": 120}]},
+            "video_versions": [{"url": cdn + "video.mp4", "height": 120, "width": 120}],
+        }})
+        result = x.message(attachment)
+        self.assertEqual(result["image"], cdn + "preview.jpg")
+        self.assertEqual(result["video"], cdn + "video.mp4")
+        self.assertIsNone(result["audio"])
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

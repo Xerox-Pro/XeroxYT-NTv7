@@ -426,7 +426,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         }}>
         {!mine && <small>{sender?.username || 'メンバー'}</small>}
         {row.reply && <blockquote>{original?.text || 'メッセージへの返信'}</blockquote>}
-        <p>{row.text || (!row.image && !row.video && !row.shared ? 'このメッセージ形式は表示できません' : '')}</p>
+        {(row.text || (!row.image && !row.video && !row.audio && !row.shared)) &&
+          <p>{row.text || 'このメッセージ形式は表示できません'}</p>}
+        {row.audio && <audio controls preload="none" src={row.audio} aria-label="音声メッセージ" />}
         <Media asset={row.shared || row} label="DMの添付メディア" onRefresh={() => void load()} />
         <div className="xg-actions">
           <button onClick={() => setReply(row)}>返信</button>

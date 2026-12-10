@@ -272,12 +272,11 @@ def feed_media(rows):
 def message(item):
     shared = item.media_share or item.clip
     info = as_dict(item.media) if item.media else {}
-    images = (info.get("image_versions2") or {}).get("candidates") or []
-    videos = info.get("video_versions") or []
     result = {"id": str(item.id), "user": str(item.user_id), "text": item.text, "type": item.item_type,
             "date": item.timestamp.isoformat(), "reply": str(item.reply.id) if item.reply else None,
-            "image": media_url(images[0].get("url")) if images else None,
-            "video": media_url(videos[0].get("url")) if videos else None,
+            "image": media_url(info.get("thumbnail_url")),
+            "video": media_url(info.get("video_url")),
+            "audio": media_url(info.get("audio_url")),
             "shared": media(shared) if shared else None,
             "reactions": [{"user": str(reaction.sender_id), "emoji": reaction.emoji}
                           for reaction in item.reactions.emojis] if item.reactions else []}
