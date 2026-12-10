@@ -97,6 +97,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const scroll = useRef<HTMLDivElement>(null);
   const args = screen.args || {};
   const inviting = screen.op==='search' && typeof args.threadId==='string';
+  const searchingTag = screen.op === 'search' && !group && !inviting && String(args.query || '').startsWith('#');
   const excluded = Array.isArray(args.excluded) ? args.excluded : [];
   const thread = screen.op === 'thread';
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
@@ -562,12 +563,23 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       const canOpenPost = screen.op === 'search' && !group && !inviting;
       const match = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
       if (match) open({op:'post_by_shortcode', label:'Instagramの投稿', args:{code:match[1]}});
-      else if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { ...args, query } });
+      else if (query && query !== args.query) {
+        const {tagTab, ...searchArgs} = args;
+        open({ op: screen.op, label: screen.label, args: { ...searchArgs, query } });
+      }
     }}>
       <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':group || inviting ? 'アカウント名' : 'アカウント名・#タグ・投稿リンク'}
         defaultValue={String(args.query || '')} maxLength={screen.op === 'search' && !group && !inviting ? 512 : 100} required/>
       <button type="submit">検索</button>
     </form>}
+    {searchingTag && <div className="xg-actions" role="group" aria-label="ハッシュタグの投稿を絞り込む">
+      {([['recent', '新着'], ['top', '人気'], ['clips', 'リール']] as const).map(([key, label]) => {
+        const selected = (args.tagTab || 'recent') === key;
+        return <button key={key} aria-pressed={selected} onClick={() => {
+          if (!selected) open({op:'search', label:screen.label, args:{...args, tagTab:key}});
+        }}>{label}</button>;
+      })}
+    </div>}
     {screen.op === 'search' && <>
       <button className="xg-shortcut" onClick={() => open({op:'suggestions', label:'おすすめアカウント'})}>おすすめアカウント</button>
       {!args.query && recent.length > 0 && <div className="xg-actions">{recent.map(query => <button key={query} onClick={() => open({op:'search', label:'検索', args:{query}})}>{query}</button>)}</div>}

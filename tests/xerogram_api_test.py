@@ -255,6 +255,18 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_hashtag_search_selects_the_requested_tab_and_passes_the_cursor(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.hashtag_medias_paginated.return_value = ([{"pk": "77", "id": "77_11"}], "next")
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("search", slot="a", query="#旅行", tagTab="clips", cursor="prev")
+            self.assertEqual(response.json["items"][0]["id"], "77_11")
+            self.assertEqual(response.json["cursor"], "next")
+            self.assertEqual(self.post("search", slot="a", query="#旅行", tagTab="invalid").status_code, 400)
+            self.assertEqual(self.post("search", slot="a", query="#").status_code, 400)
+        cl.hashtag_medias_paginated.assert_called_once_with("旅行", amount=20, tab_key="clips", end_cursor="prev")
+
     def test_post_shortcode_resolves_without_accepting_a_url(self):
         self.cookie()
         cl = Mock(spec=x.Client)

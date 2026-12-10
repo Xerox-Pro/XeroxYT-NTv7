@@ -381,7 +381,11 @@ def dispatch(cl, op, body):
     if op == "search":
         query = field(body, "query", 100)
         if query.startswith("#"):
-            items, next_id = cl.hashtag_medias_paginated(query[1:], amount=20, end_cursor=cursor or None)
+            tag = query[1:]
+            if not tag.strip("# ").strip():
+                raise Failure("INPUT", 400)
+            tab = field(body, "tagTab", 6, r"recent|top|clips", optional=True) or "recent"
+            items, next_id = cl.hashtag_medias_paginated(tag, amount=20, tab_key=tab, end_cursor=cursor or None)
             return page([media(item) for item in items], next_id)
         return page([person(row) for row in cl.search_users(query, count=20)])
     if op == "search_places":
