@@ -1,3 +1,4 @@
+import { GlassLayer } from '../components/liquid-glass/glass-layer';
 import { useId, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGrid, X } from 'lucide-react';
@@ -7,7 +8,7 @@ export function AppIcon({ app = 'xerogram' }: { app?: 'xerogram' | 'youtube' }) 
   return <img className="xg-app-icon" alt="" src={(assets?.base || '') + '/app-icons/' + (app === 'youtube' ? 'youtube.jpeg' : 'xerogram.webp')} />;
 }
 
-export default function AppPicker({ compact = false, current = 'youtube' }: { compact?: boolean; current?: 'youtube' | 'xerogram' }) {
+export default function AppPicker({ compact = false, current = 'youtube', glass = false, tabIndex }: { compact?: boolean; current?: 'youtube' | 'xerogram'; glass?: boolean; tabIndex?: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const isGas = '__XEROX_GAS_ASSETS__' in window;
@@ -23,8 +24,9 @@ export default function AppPicker({ compact = false, current = 'youtube' }: { co
     navigate(page);
   }
   return <>
-    <button type="button" className={compact ? 'xg-switch compact' : 'xg-switch'} onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
-      <LayoutGrid size={20} aria-hidden="true" /> アプリ切り替え
+    <button type="button" className={compact ? 'xg-switch compact radial-navigation-tile' : 'xg-switch'} data-glass-host={glass ? '' : undefined} tabIndex={tabIndex} onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
+      {glass && <GlassLayer tint={0.38} pull={false} />}
+      <LayoutGrid size={20} aria-hidden="true" /> <span>アプリ切り替え</span>
     </button>
     <dialog ref={dialog} className="xg-picker" aria-labelledby={id} onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}>
       <div>

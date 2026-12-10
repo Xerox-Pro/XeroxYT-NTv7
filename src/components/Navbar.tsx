@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import { useDeviceProfile } from '../lib/deviceProfile';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -27,7 +28,7 @@ export default function Navbar({
   googleLinked=false
 }: NavbarProps) {
   const navigate = useNavigate();
-  const googleButton=(compact=false)=><button type="button" className={compact?'navbar-google-mobile':'navbar-google-login'} aria-label={googleLinked?'Googleアカウントの連携を管理':'Googleアカウントにログイン'} title={googleLinked?'Googleアカウントの連携を管理':'Googleアカウントにログイン'} onClick={()=>onGoogleLogin?onGoogleLogin():navigate('/feed/library')}><span aria-hidden="true" className="font-bold text-blue-600">G</span>{!compact&&<span>{googleLinked?'Google連携済み':'Googleでログイン'}</span>}</button>;
+  const googleButton=(compact=false)=><GlassControl type="button" className={compact?'navbar-google-mobile':'navbar-google-login'} aria-label={googleLinked?'Googleアカウントの連携を管理':'Googleアカウントにログイン'} title={googleLinked?'Googleアカウントの連携を管理':'Googleアカウントにログイン'} onClick={()=>onGoogleLogin?onGoogleLogin():navigate('/feed/library')}><span aria-hidden="true" className="font-bold text-blue-600">G</span>{!compact&&<span>{googleLinked?'Google連携済み':'Googleでログイン'}</span>}</GlassControl>;
   const account = useSiteAccount();
   const profile = useDeviceProfile();
   const location = useLocation();
@@ -453,14 +454,13 @@ export default function Navbar({
                 </button>
               )}
             </div>
-            <motion.button 
-              type="submit" 
-              whileTap={{ scale: 0.94 }}
+            <GlassControl
+              type="submit"
               className="search-submit px-6 border-l border-gray-300 bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 flex items-center justify-center transition-colors shrink-0 rounded-r-full"
               title={detectedLink ? (detectedLink.type === 'channel' ? 'チャンネルを開く' : '動画を再生') : '検索'}
             >
               <Search size={19} strokeWidth={2} />
-            </motion.button>
+            </GlassControl>
           </div>
         </form>
 
@@ -672,11 +672,11 @@ export default function Navbar({
 
       {/* 右側 */}
       <div className="navbar-actions flex items-center gap-2 sm:gap-3 shrink-0">
-        <button className="mobile-search-toggle" aria-label="検索を開く" onClick={()=>{setMobileSearch(true);requestAnimationFrame(()=>inputRef.current?.focus());}}><Search size={24}/></button>
+        <GlassControl className="mobile-search-toggle" aria-label="検索を開く" onClick={()=>{setMobileSearch(true);requestAnimationFrame(()=>inputRef.current?.focus());}}><Search size={24}/></GlassControl>
         {googleButton(true)}
         <span className="navbar-install"><PWAInstallButton /></span>
 
-        {account && <button className="navbar-account" aria-label="マイページを開く" title={profile.name} onClick={()=>navigate('/feed/library')}>{profile.avatar ? <img src={profile.avatar} alt=""/> : <User size={22}/>}</button>}
+        {account && <GlassControl className="navbar-account" aria-label="マイページを開く" title={profile.name} onClick={()=>navigate('/feed/library')}>{profile.avatar ? <img src={profile.avatar} alt=""/> : <User size={22}/>}</GlassControl>}
         {navigationButton}
       </div>
     </header>

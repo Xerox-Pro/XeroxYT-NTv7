@@ -1,3 +1,4 @@
+import { GlassButton } from './components/liquid-glass/glass-button';
 import Announcements from './components/Announcements';
 import {useDisplayPreferences} from './lib/displayPreferences';
 import YouTubeAccountPanel from './components/YouTubeAccountPanel';
@@ -1059,16 +1060,21 @@ export default function MainApp() {
       setActiveMix(result.hasMore?{...activeMix,cursor:result.continuation}:null);
     }).catch(error=>{if(generation===youtubeGeneration.current&&activeMixRef.current?.id===requestMix.id){setYoutubeActionError('ミックスリストの続きの取得に失敗しました。現在の再生は継続します。');setActiveMix(null);}}).finally(()=>{mixLoading.current=false;setMixBusy(false);});
   },[activeMix?.cursor,playlistQueueIndex,currentPlaylistQueue.length,mixBusy]);
-  const navigationButton = <button type="button" className="radial-menu-trigger" aria-label="ページメニューを開く"
-    aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationDialogId} onClick={event => {
-      const dialog = navigationDialog.current;
-      if (!dialog || dialog.open) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      dialog.style.setProperty('--menu-offset', `${Math.max(8, window.innerWidth - bounds.right - 8)}px`);
-      dialog.style.setProperty('--menu-top', `${Math.max(8, bounds.top - 8)}px`);
+  const navigationButton = <GlassButton type="button" pull={false} tint={0.38} icon={<Menu aria-hidden="true"/>} className="radial-menu-trigger" aria-label="ページメニューを開く"
+    aria-haspopup="dialog" aria-expanded={navigationOpen} aria-controls={navigationDialogId}
+    onClick={event=>{
+      const dialog=navigationDialog.current;
+      if(!dialog || dialog.open) return;
+      const anchor=event.currentTarget;
       dialog.showModal();
+      const bounds=dialog.getBoundingClientRect();
+      const rect=anchor.getBoundingClientRect();
+      const scale=bounds.width/dialog.clientWidth || 1;
+      dialog.style.setProperty('--radial-viewport',dialog.clientWidth+'px');
+      dialog.style.setProperty('--menu-offset',Math.max(0,(bounds.right-rect.right)/scale)+'px');
+      dialog.style.setProperty('--menu-top',Math.max(0,(rect.top-bounds.top)/scale)+'px');
       setNavigationOpen(true);
-    }}><Menu size={22} aria-hidden="true" /></button>;
+    }}/>;
 
   return (
     <div className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' && !displayPrefs.hideShorts ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
@@ -1349,7 +1355,7 @@ export default function MainApp() {
         </main>
       </div>
 
-      <RadialNavigation dialogRef={navigationDialog} onClose={closeNavigation} onHome={handleGoHome}
+      <RadialNavigation open={navigationOpen} dialogRef={navigationDialog} onClose={closeNavigation} onHome={handleGoHome}
         currentView={view} showSystemSettings={!!siteAccount?.isMaster}/>
       <nav className="mobile-bottom-nav" aria-label="メインメニュー">
         {[{to:'/', label:'ホーム', Icon:Home, current:'home'}, {to:'/shorts', label:'ショート', Icon:Zap, current:'shorts'}, {to:'/feed/subscriptions', label:'登録チャンネル', Icon:PlaySquare, current:'subscriptions'}, {to:'/feed/library', label:'マイページ', Icon:User, current:'library'}].map(({to, label, Icon, current}) => <Link key={to} to={to} aria-current={view === current ? 'page' : undefined}><>{current === 'library' && deviceProfile.avatar ? <img src={deviceProfile.avatar} alt="" className="mobile-profile-avatar"/> : <Icon size={23} strokeWidth={view === current ? 2.5 : 1.8}/>}</><span>{label}</span></Link>)}
