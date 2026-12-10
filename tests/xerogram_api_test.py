@@ -255,6 +255,18 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_location_posts_keep_the_selected_tab_and_cursor(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.location_medias_v1_chunk.return_value = ([{"pk": "77", "id": "77_11"}], "next")
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            result = self.post("place", slot="a", id="42", placeTab="recent", cursor="prev").json
+            self.assertEqual(result["items"][0]["id"], "77_11")
+            self.assertEqual(result["cursor"], "next")
+            self.assertEqual(self.post("place", slot="a", id="42", placeTab="clips").status_code, 400)
+            self.assertEqual(self.post("place", slot="a", id="42_11").status_code, 400)
+        cl.location_medias_v1_chunk.assert_called_once_with(42, max_amount=24, tab_key="recent", max_id="prev")
+
     def test_hashtag_search_selects_the_requested_tab_and_passes_the_cursor(self):
         self.cookie()
         cl = Mock(spec=x.Client)

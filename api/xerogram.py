@@ -393,8 +393,9 @@ def dispatch(cl, op, body):
         return page([{"id": str(item.pk), "title": item.name, "detail": item.city or item.address}
                      for item in results[:25] if item.pk])
     if op == "place":
-        items, next_id = cl.location_medias_v1_chunk(int(field(body, "id", 100, r"[0-9]+")),
-                                                    max_amount=24, max_id=cursor)
+        location_id = int(field(body, "id", 100, r"[0-9]+"))
+        tab = field(body, "placeTab", 6, r"ranked|recent", optional=True) or "ranked"
+        items, next_id = cl.location_medias_v1_chunk(location_id, max_amount=24, tab_key=tab, max_id=cursor)
         return page([media(item) for item in items], next_id)
     if op == "tagged":
         items, next_id = cl.usertag_medias_paginated_v1(ident(body), amount=18, end_cursor=cursor)

@@ -572,6 +572,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         defaultValue={String(args.query || '')} maxLength={screen.op === 'search' && !group && !inviting ? 512 : 100} required/>
       <button type="submit">検索</button>
     </form>}
+    {screen.op === 'place' && <div className="xg-actions" role="group" aria-label="場所の投稿を絞り込む">
+      {([['ranked', '人気'], ['recent', '新着']] as const).map(([key, label]) => {
+        const selected = (args.placeTab || 'ranked') === key;
+        return <button key={key} aria-pressed={selected} onClick={() => {
+          if (!selected) open({op:'place', label:screen.label, args:{...args, placeTab:key}});
+        }}>{label}</button>;
+      })}
+    </div>}
     {searchingTag && <div className="xg-actions" role="group" aria-label="ハッシュタグの投稿を絞り込む">
       {([['recent', '新着'], ['top', '人気'], ['clips', 'リール']] as const).map(([key, label]) => {
         const selected = (args.tagTab || 'recent') === key;
