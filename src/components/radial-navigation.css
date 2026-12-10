@@ -44,7 +44,6 @@
 
 .radial-navigation::backdrop {
   background: rgba(13, 12, 27, .63);
-  backdrop-filter: blur(13px) saturate(.76);
 }
 
 .radial-navigation[open]::backdrop {
@@ -139,7 +138,7 @@
 }
 
 @keyframes radial-backdrop-in {
-  from { background: #0d0c1b00; backdrop-filter: blur(0) saturate(1); }
+  from { background: #0d0c1b00; }
 }
 
 @keyframes radial-orbit-in {

@@ -1106,7 +1106,6 @@ export default function MainApp() {
       <TopProgressBar isLoading={loading || loadingMore || !!openingMix} />
       {/* ナビゲーションバー: 常に上部に固定しつつ、コンテンツと被らないようにする */}
       <div className="app-header-wrap w-full shrink-0 sticky top-0 z-50 bg-white">
-        <span className="liquid-glass header-glass" aria-hidden="true"/>
         <Navbar
           onSearch={handleSearch}
           googleLinked={!!userInfo}
