@@ -562,6 +562,23 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("thread_media", slot="a", id="44_11").status_code, 400)
         cl.direct_media.assert_called_once_with(44, amount=20)
 
+    def test_notifications_only_mark_seen_when_requested(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.news_inbox_v1.return_value = {
+            "new_stories": [{"pk": "1", "args": {"text": "New"}}, {"args": {}}],
+            "old_stories": [{"pk": "2", "args": {"text": "Old"}}],
+        }
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            unread = self.post("notifications", slot="a")
+            seen = self.post("mark_notifications_seen", slot="a")
+        self.assertEqual(unread.status_code, 200)
+        self.assertEqual(seen.status_code, 200)
+        self.assertEqual([row["unread"] for row in unread.json["items"]], [True, False])
+        self.assertEqual([row["unread"] for row in seen.json["items"]], [False, False])
+        self.assertEqual([c.kwargs for c in cl.news_inbox_v1.call_args_list],
+                         [{"mark_as_seen": False}, {"mark_as_seen": True}])
+
     def test_call_notifications_use_separate_mute_methods(self):
         self.cookie()
         cl = Mock(spec=x.Client)

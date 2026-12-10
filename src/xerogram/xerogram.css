@@ -79,6 +79,7 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-row span:nth-child(2){flex:1}
 .xg-row small{display:block;color:var(--xg-muted)}
 .xg-unread{width:.55rem;height:.55rem;border-radius:50%;background:var(--xg-accent)}
+.xg-text-row .xg-unread{display:inline-block;margin-inline-end:.45rem}
 .xg-message{max-width:83%;width:fit-content;margin:0 auto .65rem 0;border-radius:1rem;background:var(--xg-soft);padding:.35rem .65rem;touch-action:pan-y;content-visibility:auto;contain-intrinsic-block-size:auto 70px}
 .xg-message-link{color:inherit;text-decoration:underline}
 .xg-message audio{display:block;width:17rem;max-width:100%;margin:.25rem 0}

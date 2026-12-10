@@ -123,7 +123,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'notifications', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -589,7 +589,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       const remove = () => updateItems(items => items.filter(item => (item as TextRow).id !== row.id));
       return <article className="xg-text-row" key={row.id}>
         {row.user && <button className="xg-person" onClick={() => profile(row.user)}><Avatar person={row.user}/>@{row.user.username}</button>}
-        <p>{row.text}</p>
+        <p>{row.unread && <span className="xg-unread" role="img" aria-label="未読"/>}{row.text}</p>
         {['comments', 'comment_replies'].includes(screen.op) && <div className="xg-actions">
           {screen.op === 'comments' && <button onClick={() => open({
             op:'comment_replies', label:'コメントへの返信', args:{id:args.id,parent:row.id,ownPost:args.ownPost},
@@ -739,6 +739,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       setPhotos(!photos);
     }}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op==='stories' && <button className="xg-shortcut" onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリーを見る</button>}
+    {screen.op === 'notifications' && page?.items.some(item => (item as TextRow).unread) &&
+      <button className="xg-shortcut" disabled={sending} onClick={() => {
+        void action<Page>('mark_notifications_seen', {}, result => install(result));
+      }}>すべて既読にする</button>}
     {screen.op === 'inbox' && <form className="xg-inbox-tools" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();

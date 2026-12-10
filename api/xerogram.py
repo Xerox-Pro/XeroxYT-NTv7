@@ -572,13 +572,17 @@ def dispatch(cl, op, body):
     if op in ("close_add", "close_remove"):
         method = cl.close_friend_add if op == "close_add" else cl.close_friend_remove
         return {"ok": bool(method(ident(body)))}
-    if op == "notifications":
-        data = cl.news_inbox_v1()
+    if op in ("notifications", "mark_notifications_seen"):
+        mark_seen = op == "mark_notifications_seen"
+        data = cl.news_inbox_v1(mark_as_seen=mark_seen)
         rows = []
-        for index, row in enumerate((data.get("new_stories") or []) + (data.get("old_stories") or [])):
-            text = (row.get("args") or {}).get("text")
-            if isinstance(text, str) and text:
-                rows.append({"id": str(row.get("pk") or index), "text": text})
+        groups = ((not mark_seen, data.get("new_stories")), (False, data.get("old_stories")))
+        for unread, notifications in groups:
+            for row in notifications or []:
+                text = (row.get("args") or {}).get("text")
+                if isinstance(text, str) and text:
+                    rows.append({"id": str(row.get("pk") or f"notification-{len(rows)}"),
+                                 "text": text, "unread": unread})
         return page(rows[:50])
     if op == "save_to_collection":
         collection_id = int(field(body, "collection", 100, r"[1-9][0-9]*"))
