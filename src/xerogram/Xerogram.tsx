@@ -861,10 +861,13 @@ export default function Xerogram() {
     if (!account) return;
     setBusy(true); setError('');
     try {
-      await request('logout', { slot: account.slot });
-      await status();
+      const result = await request<{instagramLoggedOut?: boolean}>('logout', { slot: account.slot });
+      setAccounts(previous => previous.filter(value => value.slot !== account.slot));
       setStack([start]); setSettings(false);
       await clearCache(account);
+      if (result.instagramLoggedOut === false) {
+        setError('このブラウザで接続を解除しました。Instagram側のログアウトは確認できませんでした。');
+      }
     } catch (error) { setError(describe(error)); }
     finally { setBusy(false); }
   }

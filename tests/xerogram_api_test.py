@@ -30,7 +30,8 @@ class XerogramTest(unittest.TestCase):
     def cookie(self, user="11", slot="a", owner="owner", digest="session"):
         binding = json.dumps([self.origin, owner, digest]).encode() + slot.encode()
         record = {"user": {"id": user, "username": "test"}, "settings": x.client().get_settings()}
-        self.browser.set_cookie(x.cookie_name(slot), x.seal(x.setting_key(), binding, record, 400))
+        self.browser.set_cookie(x.cookie_name(slot), x.seal(x.setting_key(), binding, record, 400),
+                                path="/api/xerogram")
 
     def test_origin_and_site_session_required(self):
         response = self.browser.post("/api/xerogram", headers={"Origin": "https://example.net"}, json={"op": "status"})
@@ -110,6 +111,17 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("feed", slot="a").json, {"error": "IG_SESSION"})
         self.assertEqual(site.call_args.args, ("https://account.example.workers.dev/api/account/session",))
         self.assertEqual(site.call_args.kwargs["headers"]["Cookie"], x.SITE_COOKIE + "=" + site_session)
+
+    def test_logout_clears_only_target_cookie_when_instagram_disconnect_fails(self):
+        self.cookie()
+        self.cookie(user="22", slot="b")
+        cl = Mock(spec=x.Client)
+        cl.logout.side_effect = x.requests.Timeout()
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("logout", slot="a")
+            self.assertEqual(response.json, {"ok": True, "instagramLoggedOut": False})
+            self.assertEqual([account["slot"] for account in self.post("status").json["accounts"]], ["b"])
+            self.assertEqual(self.post("feed", slot="a").json, {"error": "IG_SESSION"})
 
     def test_new_account_and_media_operations_use_the_connected_client(self):
         self.cookie()

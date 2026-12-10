@@ -845,12 +845,14 @@ def xerogram():
         slot = field(body, "slot", 1, r"[abc]")
         record = load(key, binding, slot)
         if op == "logout":
+            result = {"ok": True}
             if record:
                 try:
-                    client(record["settings"]).logout()
-                except ig.ClientError:
-                    pass
-            return set_session(jsonify(ok=True), key, binding, slot)
+                    if not client(record["settings"]).logout():
+                        result["instagramLoggedOut"] = False
+                except (ig.ClientError, requests.RequestException):
+                    result["instagramLoggedOut"] = False
+            return set_session(jsonify(result), key, binding, slot)
         if not record:
             raise Failure("IG_SESSION", 401)
         cl = client(record["settings"])
