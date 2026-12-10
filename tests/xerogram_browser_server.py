@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
-from flask import jsonify, send_from_directory
+from flask import Response, jsonify, send_from_directory
 from werkzeug.serving import make_server
 from instagrapi.extractors import extract_direct_message, extract_direct_thread
 
@@ -114,6 +114,19 @@ def send_reply(client, text, thread_ids, reply_to_message):
 def account(route):
     return jsonify(user={"id": "test", "username": "test", "termsAccepted": True},
                    history=[], accepted=True, version=0)
+
+worker_revision = 0
+
+@service.app.get("/sw.js")
+def service_worker():
+    script = (root / "dist" / "sw.js").read_bytes()
+    return Response(script + f"\n// fixture revision {worker_revision}\n".encode(), mimetype="application/javascript")
+
+@service.app.post("/__fixture__/update-worker")
+def update_worker():
+    global worker_revision
+    worker_revision += 1
+    return jsonify(revision=worker_revision)
 
 @service.app.get("/")
 @service.app.get("/<path:route>")

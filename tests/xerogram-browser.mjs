@@ -169,7 +169,20 @@ try {
   await unread.waitFor({ state: 'detached' });
   await markSeen.waitFor({ state: 'detached' });
   await page.getByText('Fixture notification', { exact: true }).waitFor();
-  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply and notification read state.');
+  const updateStatus = await page.evaluate(async () =>
+    (await fetch('/__fixture__/update-worker', { method: 'POST' })).status);
+  assert.equal(updateStatus, 200);
+  const refreshed = page.waitForEvent('framenavigated', {
+    predicate: frame => frame === page.mainFrame(),
+    timeout: 15000,
+  });
+  await Promise.all([refreshed, page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+  })]);
+  await post.waitFor();
+  assert.ok(await cookie());
+  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state and service worker updates.');
 } finally {
   try {
     await browser?.close();
