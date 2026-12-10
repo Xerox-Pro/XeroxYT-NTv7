@@ -105,6 +105,17 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const accountKeys = new WeakMap<Account, Promise<{ prefix: string; key: CryptoKey }>>();
 
+const cacheMutations = new Map<string, Promise<void>>();
+
+function mutateCache(account: Account, operation: () => Promise<void>) {
+  const previous = cacheMutations.get(account.cache) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(operation).finally(() => {
+    if (cacheMutations.get(account.cache) === next) cacheMutations.delete(account.cache);
+  });
+  cacheMutations.set(account.cache, next);
+  return next;
+}
+
 function accountKey(account: Account) {
   let entry = accountKeys.get(account);
   if (!entry) {
@@ -134,25 +145,31 @@ export async function readCache(account: Account, op: string, args: Args): Promi
 
 export async function writeCache(account: Account, op: string, args: Args, page: Page) {
   try {
-    const { prefix, key } = await accountKey(account);
-    const name = prefix + await pageKey(op, args);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(name) }, key, encoder.encode(JSON.stringify(page)));
-    await set(name, { iv, data, savedAt:Date.now() }, store);
+    await mutateCache(account, async () => {
+      const { prefix, key } = await accountKey(account);
+      const name = prefix + await pageKey(op, args);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(name) }, key, encoder.encode(JSON.stringify(page)));
+      await set(name, { iv, data, savedAt:Date.now() }, store);
+    });
   } catch { /* The current view remains usable when quota or storage is unavailable. */ }
 }
 
 export async function forgetPage(account: Account, op: string, args: Args) {
   try {
-    const { prefix } = await accountKey(account);
-    await del(prefix + await pageKey(op, args), store);
+    await mutateCache(account, async () => {
+      const { prefix } = await accountKey(account);
+      await del(prefix + await pageKey(op, args), store);
+    });
   } catch { /* IndexedDB may be unavailable. */ }
 }
 
-export async function clearCache(account: Account) {
-  const { prefix } = await accountKey(account);
-  const accountEntries = (await keys(store)).filter(key => String(key).startsWith(prefix));
-  await delMany(accountEntries, store);
+export function clearCache(account: Account) {
+  return mutateCache(account, async () => {
+    const { prefix } = await accountKey(account);
+    const accountEntries = (await keys(store)).filter(key => String(key).startsWith(prefix));
+    await delMany(accountEntries, store);
+  });
 }
 
 export function mergePage(previous: Page | null, incoming: Page, older: boolean): Page {
