@@ -308,7 +308,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       const uploadData = hasAudio ? {audio: payload[0]} : hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
       await action<Message | Post>(op, {
         ...uploadData, text: values.get('caption') || '', id: args.id,
-        location: screen.op === 'feed' ? postPlace?.id : undefined,
+        location: ['feed', 'stories'].includes(screen.op) ? postPlace?.id : undefined,
         ...(screen.op === 'stories' ? {
           link: String(values.get('storyLink') || '').trim(),
           mention: String(values.get('storyMention') || '').trim(),
@@ -916,7 +916,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           <input name="pollSecond" maxLength={40} placeholder="選択肢 2" aria-label="投票の選択肢 2"/>
         </details>
       </>}
-      {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
+      {['feed', 'stories'].includes(screen.op) && (postPlace ? <div className="xg-actions">
         <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>
         <button type="button" disabled={sending} onClick={() => { setPostPlace(null); setPlaceResults(null); }}>場所タグを外す</button>
       </div> : placeSearch(place => {

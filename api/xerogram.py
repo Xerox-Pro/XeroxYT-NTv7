@@ -23,7 +23,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
-from instagrapi.types import StoryHashtag, StoryLink, StoryMention, StoryPoll
+from instagrapi.types import StoryHashtag, StoryLink, StoryLocation, StoryMention, StoryPoll
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -250,10 +250,9 @@ def person(item):
 
 def media(item):
     item = as_dict(item)
-    location = item.get("location") or {}
-    place = None
-    if isinstance(location, dict) and location.get("pk") and location.get("name"):
-        place = {"id": str(location["pk"]), "title": location["name"]}
+    locations = [item.get("location"), *(entry.get("location") for entry in item.get("locations") or [])]
+    place = next(({"id": str(location["pk"]), "title": location["name"]} for location in locations
+                  if isinstance(location, dict) and location.get("pk") and location.get("name")), None)
     tagged_people = {}
     resources = item.get("resources") or []
     for entry in [item, *resources]:
@@ -367,6 +366,10 @@ def story_upload_options(cl, body):
             raise Failure("STORY_POLL_INPUT", 400)
         options["polls"] = [StoryPoll(question=question, options=choices, x=0.5, y=0.4,
                                      width=0.75, height=0.22)]
+    location = upload_location(cl, body).get("location")
+    if location is not None:
+        options["locations"] = [StoryLocation(location=location, x=0.5, y=0.16, width=0.45,
+                                             height=0.1, rotation=0)]
     return options
 
 

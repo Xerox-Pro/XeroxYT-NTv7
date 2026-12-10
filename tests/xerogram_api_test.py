@@ -329,6 +329,17 @@ class XerogramTest(unittest.TestCase):
         cl.photo_upload_to_story.assert_called_once()
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_story_location_uses_a_resolved_place(self):
+        cl = Mock(spec=x.Client)
+        cl.location_info_v1.return_value = {"pk": 25, "name": "Park"}
+        location, = x.story_upload_options(cl, {"location": "25"})["locations"]
+        cl.location_info_v1.assert_called_once_with(25)
+        self.assertEqual(location.location.name, "Park")
+        post = x.media({"pk": "77", "locations": [location.model_dump(mode="json")]})
+        self.assertEqual(post["place"], {"id": "25", "title": "Park"})
+        with self.assertRaises(x.Failure):
+            x.story_upload_options(cl, {"location": "25/invalid"})
+
     def test_story_poll_vote_preserves_option_index(self):
         self.cookie()
         cl = Mock(spec=x.Client)
