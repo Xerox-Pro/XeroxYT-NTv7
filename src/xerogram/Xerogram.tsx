@@ -346,6 +346,18 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     if (thread) return [...rows].reverse().map(item => {
       const row = item as Message;
       const mine = row.user === account.user.id;
+      const myReaction = row.reactions?.find(item => item.user === account.user.id);
+      const react = (emoji: string) => {
+        const remove = myReaction?.emoji === emoji;
+        void action(remove ? 'remove_reaction' : 'reaction', {id:args.id, message:row.id, emoji}, () => {
+          updateItems(items => (items as Message[]).map(item => {
+            if(item.id!==row.id)return item;
+            const reactions=(item.reactions || []).filter(value=>value.user!==account.user.id);
+            if(!remove)reactions.push({user:account.user.id,emoji});
+            return {...item,reactions};
+          }));
+        });
+      };
       const sender = page.users?.find(value => value.id === row.user);
       const original = rows.find(item => (item as Message).id === row.reply) as Message | undefined;
       const isRead = Object.entries(page.seen || {}).some(([user, id]) => user !== account.user.id && id === row.id);
@@ -363,9 +375,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         <Media asset={row.shared || row} label="DMの添付メディア" onRefresh={() => void load()} />
         <div className="xg-actions">
           <button onClick={() => setReply(row)}>返信</button>
-          <button disabled={sending} onClick={() => void action('reaction', { id: args.id, message: row.id }, () => {
-            updateItems(items => items.map(item => (item as Message).id === row.id ? { ...(item as Message), reactions: [...(row.reactions || []), true] } : item));
-          })}>♥ {row.reactions?.length || ''}</button>
+          <details className="xg-reaction-picker">
+            <summary aria-label="リアクションを選択">{myReaction?.emoji || 'リアクション'} {row.reactions?.length || ''}</summary>
+            <div className="xg-actions">{['❤️','👍','😂','😮','😢','🔥'].map(emoji =>
+              <button key={emoji} disabled={sending} aria-pressed={myReaction?.emoji===emoji}
+                aria-label={myReaction?.emoji===emoji ? emoji+' を取り消す' : emoji+' を送る'}
+                onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');react(emoji);}}>{emoji}</button>)}</div>
+          </details>
           {mine && <button disabled={sending} onClick={() => {
             if (window.confirm('このメッセージの送信を取り消しますか？')) void action('unsend', { id: args.id, message: row.id }, () => {
               if (reply?.id === row.id) setReply(null);

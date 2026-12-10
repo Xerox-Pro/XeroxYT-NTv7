@@ -2,6 +2,8 @@
 import json
 import os
 import unittest
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
 
 from api import xerogram as x
@@ -91,6 +93,26 @@ class XerogramTest(unittest.TestCase):
         cl.comment_bulk_delete.assert_called_once_with("77_11", [44])
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
+
+    def test_dm_reactions_are_json_safe_and_can_be_removed(self):
+        now = datetime.now(timezone.utc)
+        item = SimpleNamespace(id=31, user_id=22, item_type="text", text="Sample",
+                               timestamp=now, reply=None, media=None, media_share=None, clip=None,
+                               reactions=SimpleNamespace(emojis=[SimpleNamespace(
+                                   sender_id=11, emoji="👍", timestamp=now, client_context="private")]))
+        message = x.message(item)
+        self.assertEqual(message["reactions"], [{"user": "11", "emoji": "👍"}])
+        self.assertNotIn("private", json.dumps(message))
+        self.assertEqual(len(message["revision"]), 24)
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.direct_send_reaction.return_value = True
+        cl.direct_delete_reaction.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("reaction", slot="a", id="44", message="31", emoji="👍").json, {"ok": True})
+            self.assertEqual(self.post("remove_reaction", slot="a", id="44", message="31", emoji="👍").json, {"ok": True})
+            self.assertEqual(self.post("reaction", slot="a", id="44_1", message="31").status_code, 400)
+        cl.direct_delete_reaction.assert_called_once_with(44, 31, emoji="👍")
 
     def test_highlight_operations_send_only_validated_identifiers(self):
         self.cookie()

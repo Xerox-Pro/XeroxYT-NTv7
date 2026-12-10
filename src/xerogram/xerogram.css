@@ -290,3 +290,15 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
   .xg-scroll { padding: .55rem; }
   .xg-gallery { gap: .25rem; }
 }
+
+.xg-reaction-picker summary {
+  cursor: pointer;
+  border-radius: .7rem;
+  padding: .35rem .5rem;
+  color: var(--xg-accent);
+  list-style: none;
+}
+.xg-reaction-picker summary::-webkit-details-marker { display: none; }
+.xg-reaction-picker[open] summary { background: var(--xg-soft); }
+.xg-reaction-picker .xg-actions button { font-size: 1rem; padding: .3rem; }
+.xg-reaction-picker .xg-actions button[aria-pressed=true] { background: var(--xg-soft); }

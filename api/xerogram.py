@@ -264,7 +264,8 @@ def message(item):
             "image": media_url(images[0].get("url")) if images else None,
             "video": media_url(videos[0].get("url")) if videos else None,
             "shared": media(shared) if shared else None,
-            "reactions": as_dict(item.reactions).get("emojis", []) if item.reactions else []}
+            "reactions": [{"user": str(reaction.sender_id), "emoji": reaction.emoji}
+                          for reaction in item.reactions.emojis] if item.reactions else []}
     result["revision"] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()[:24]
     return result
 
@@ -502,9 +503,15 @@ def dispatch(cl, op, body):
         if reply_id and not reply:
             raise Failure("REPLY_UNAVAILABLE", 409)
         return message(cl.direct_send(field(body, "text", 2000), thread_ids=[thread_id], reply_to_message=reply))
-    if op in ("unsend", "reaction"):
-        args = (int(ident(body)), int(ident(body, "message")))
-        return {"ok": cl.direct_message_unsend(*args) if op == "unsend" else cl.direct_send_reaction(*args)}
+    if op in ("unsend", "reaction", "remove_reaction"):
+        ids = [int(field(body, key, 100, r"[0-9]+")) for key in ("id", "message")]
+        if op == "unsend":
+            return {"ok": bool(cl.direct_message_unsend(*ids))}
+        emoji = field(body, "emoji", 8, optional=True) or "❤️"
+        if emoji not in ("❤️", "👍", "😂", "😮", "😢", "🔥"):
+            raise Failure("INPUT", 400)
+        method = cl.direct_send_reaction if op == "reaction" else cl.direct_delete_reaction
+        return {"ok": bool(method(*ids, emoji=emoji))}
     if op == "start_chat":
         users = body.get("users")
         if not isinstance(users, list) or not 2 <= len(users) <= 8:
