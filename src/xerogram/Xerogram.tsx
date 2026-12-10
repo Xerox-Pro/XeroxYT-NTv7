@@ -344,8 +344,15 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       return <article className="xg-text-row" key={row.id}>
         <div className="xg-person"><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'メッセージ'}</strong></div>
         <p>{row.preview}</p>
-        <button className="xg-shortcut" disabled={sending}
-          onClick={() => void action('approve_chat', {id:row.id}, () => show('thread', row.title || 'チャット',row.id))}>承認して開く</button>
+        <div className="xg-inbox-tools">
+          <button className="xg-shortcut" disabled={sending}
+            onClick={() => void action('approve_chat', {id:row.id}, () => show('thread', row.title || 'チャット',row.id))}>承認して開く</button>
+          <button className="xg-shortcut" disabled={sending} onClick={() => {
+            if (window.confirm('このメッセージリクエストを一覧から非表示にしますか？')) {
+              void action('hide_thread', {id:row.id}, () => updateItems(items => items.filter(item => (item as Thread).id !== row.id)));
+            }
+          }}>非表示</button>
+        </div>
       </article>;
     });
     if (screen.op === 'share_post_targets') return rows.map(item => {
