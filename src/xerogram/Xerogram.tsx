@@ -824,6 +824,11 @@ export default function Xerogram() {
     const username = String(values.get('username') || '').trim();
     const password = String(values.get('password') || '');
     const code = String(values.get('code') || '').replace(/[\s-]/g, '');
+    if (verification && !/^(?:[0-9]{6}|[0-9]{8})$/.test(code)) {
+      setError('認証コードは6桁または8桁の数字を入力してください。');
+      form.querySelector<HTMLInputElement>('[name="code"]')?.focus();
+      return;
+    }
     form.reset();
     setLoginName(username);
     setConnecting(true);
