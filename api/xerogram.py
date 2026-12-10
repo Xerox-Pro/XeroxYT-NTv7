@@ -457,16 +457,24 @@ def dispatch(cl, op, body):
         profile["links"] = links or ([{"url": fallback}] if fallback else [])
         if str(cl.user_id) != user and not cursor:
             relationship = cl.user_friendship_v1(user)
-            profile.update(follows=relationship.following, blocked=relationship.blocking,
-                           closeFriend=relationship.is_bestie, postsMuted=relationship.muting,
-                           storiesMuted=relationship.is_muting_reel)
+            if relationship:
+                profile.update(follows=relationship.following, followRequested=relationship.outgoing_request,
+                               blocked=relationship.blocking, closeFriend=relationship.is_bestie,
+                               postsMuted=relationship.muting, storiesMuted=relationship.is_muting_reel)
         return {**page([media(row) for row in items], next_id), "user": profile}
     if op in ("followers", "following"):
         getter = cl.user_followers_v1_chunk if op == "followers" else cl.user_following_v1_chunk
         items, next_id = getter(ident(body), max_amount=30, max_id=cursor)
         return page([person(item) for item in items], next_id)
     if op in ("follow", "unfollow"):
-        return {"ok": (cl.user_follow if op == "follow" else cl.user_unfollow)(ident(body))}
+        user = ident(body)
+        ok = (cl.user_follow if op == "follow" else cl.user_unfollow)(user)
+        relationship = cl.user_friendship_v1(user)
+        if not relationship:
+            return {"ok": bool(ok)}
+        follows, requested = relationship.following, relationship.outgoing_request
+        return {"ok": (follows or requested) == (op == "follow"),
+                "follows": follows, "followRequested": requested}
     if op == "add_profile_link":
         url = external_link(field(body, "url", 2048))
         if not url:

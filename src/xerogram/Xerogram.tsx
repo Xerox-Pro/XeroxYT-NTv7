@@ -95,7 +95,6 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [reply, setReply] = useState<Message | null>(null);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
-  const [relationship, setRelationship] = useState<boolean>();
   const [photos, setPhotos] = useState(false);
   const [coverUpdated, setCoverUpdated] = useState(false);
   const [postPlace, setPostPlace] = useState<Place | null>(null);
@@ -211,10 +210,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     }
   }
 
-  function updateProfileToggle(field: 'closeFriend' | 'postsMuted' | 'storiesMuted', value: boolean) {
+  function updateProfileFields(fields: Partial<Person>) {
     const current = status.current.page;
     if (!current?.user) return;
-    const updated = {...current, user: {...current.user, [field]: value}};
+    const updated = {...current, user: {...current.user, ...fields}};
     install(updated);
     void writeCache(account, screen.op, args, updated);
   }
@@ -817,9 +816,13 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
             }}>プロフィール編集</button>
           </> : <>
             <button disabled={sending} onClick={() => {
-              const follows = relationship ?? page.user.follows;
-              void action(follows ? 'unfollow' : 'follow', { id: page.user.id }, () => setRelationship(!follows));
-            }}>{(relationship ?? page.user.follows) ? 'フォロー解除' : 'フォロー'}</button>
+              const { id, follows, followRequested } = page.user;
+              void action<{ follows?: boolean; followRequested?: boolean }>(follows || followRequested ? 'unfollow' : 'follow', {id}, result => {
+                if (typeof result.follows === 'boolean') {
+                  updateProfileFields({follows:result.follows, followRequested:result.followRequested});
+                } else void load();
+              });
+            }}>{page.user.followRequested ? 'フォローリクエストを取り消す' : page.user.follows ? 'フォロー解除' : 'フォロー'}</button>
             <button disabled={sending} onClick={() => {
               const blocked=page.user.blocked;
               if (window.confirm(blocked?'このアカウントのブロックを解除しますか？':'このアカウントをブロックしますか？'))
@@ -828,16 +831,16 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
             <button disabled={sending} onClick={() => show('new_chat', '@' + page.user.username, page.user.id)}>メッセージ</button>
             {typeof page.user.closeFriend==='boolean' && <button disabled={sending} aria-pressed={page.user.closeFriend} onClick={() => {
               const next=!page.user.closeFriend;
-              void action(next?'close_add':'close_remove',{id:page.user.id},()=>updateProfileToggle('closeFriend',next));
+              void action(next?'close_add':'close_remove',{id:page.user.id},()=>updateProfileFields({closeFriend:next}));
             }}>{page.user.closeFriend?'親しい友達から削除':'親しい友達に追加'}</button>}
-            {(relationship ?? page.user.follows) && <>
+            {page.user.follows && <>
               {typeof page.user.postsMuted==='boolean' && <button disabled={sending} aria-pressed={page.user.postsMuted} onClick={() => {
                 const next=!page.user.postsMuted;
-                void action(next?'mute_posts':'unmute_posts',{id:page.user.id},()=>updateProfileToggle('postsMuted',next));
+                void action(next?'mute_posts':'unmute_posts',{id:page.user.id},()=>updateProfileFields({postsMuted:next}));
               }}>{page.user.postsMuted?'投稿のミュートを解除':'投稿をミュート'}</button>}
               {typeof page.user.storiesMuted==='boolean' && <button disabled={sending} aria-pressed={page.user.storiesMuted} onClick={() => {
                 const next=!page.user.storiesMuted;
-                void action(next?'mute_stories':'unmute_stories',{id:page.user.id},()=>updateProfileToggle('storiesMuted',next));
+                void action(next?'mute_stories':'unmute_stories',{id:page.user.id},()=>updateProfileFields({storiesMuted:next}));
               }}>{page.user.storiesMuted?'ストーリーのミュートを解除':'ストーリーをミュート'}</button>}
             </>}
           </>}
