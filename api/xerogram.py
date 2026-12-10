@@ -896,12 +896,14 @@ def dispatch(cl, op, body):
         items, next_id = cl.story_likers_chunk(int(ident(body).split("_", 1)[0]), max_amount=30, max_id=cursor)
         return page([person(item) for item in items], next_id)
     if op == "highlights":
-        items = cl.user_highlights_v1(ident(body), amount=20)
+        items = cl.user_highlights_v1(ident(body))
         return page([{"id": str(row.pk).split(":")[-1], "title": row.title, "coverImage": highlight_cover_url(row)}
                      for row in items])
     if op == "highlight":
-        highlight = cl.highlight_info_v1(ident(body))
-        return {**page([media(row) for row in highlight.items]), "coverImage": highlight_cover_url(highlight)}
+        highlight_id = field(body, "id", 30, r"[1-9][0-9]*")
+        highlight = cl.highlight_info_v1(highlight_id)
+        return {**page([media(row) for row in highlight.items]), "title": highlight.title,
+                "coverImage": highlight_cover_url(highlight)}
     if op == "create_highlight":
         title = field(body, "title", 64)
         item = cl.highlight_create(title, [ident(body, "story")])

@@ -184,13 +184,21 @@ class XerogramTest(unittest.TestCase):
         highlight = SimpleNamespace(pk="44", title="Weekend", items=[], cover_media={
             "cropped_image_version": {"url": cover}, "full_image_version": {"url": "https://example.com/full.jpg"},
         })
-        cl.user_highlights_v1.return_value = [highlight]
+        cl.user_highlights_v1.return_value = [highlight] + [
+            SimpleNamespace(pk=str(pk), title="Later highlight", items=[], cover_media={})
+            for pk in range(45, 68)
+        ]
         cl.highlight_info_v1.return_value = highlight
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
-            self.assertEqual(self.post("highlights", slot="a", id="11").json["items"][0]["coverImage"], cover)
+            listing = self.post("highlights", slot="a", id="11").json["items"]
+            self.assertEqual(listing[0]["coverImage"], cover)
+            self.assertEqual(len(listing), 24)
+            self.assertEqual(self.post("highlight", slot="a", id="44").json["title"], "Weekend")
+            self.assertEqual(self.post("highlight", slot="a", id="44_11").status_code, 400)
             self.assertEqual(self.post("highlight", slot="a", id="44").json["coverImage"], cover)
             highlight.cover_media["cropped_image_version"]["url"] = "https://example.com/bad.jpg"
             self.assertIsNone(self.post("highlight", slot="a", id="44").json["coverImage"])
+        cl.user_highlights_v1.assert_called_once_with("11")
 
     def test_highlight_cover_uses_one_normalized_image_and_the_selected_id(self):
         self.cookie()
