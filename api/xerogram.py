@@ -412,6 +412,12 @@ def dispatch(cl, op, body):
     if op in ("account_private", "account_public"):
         method = cl.account_set_private if op == "account_private" else cl.account_set_public
         return {"ok": bool(method())}
+    if op == "archived_posts":
+        items, next_id = cl.archive_medias_paginated_v1(amount=24, end_cursor=cursor)
+        return page([media(item) for item in items], next_id)
+    if op in ("archive_post", "restore_post"):
+        method = cl.media_archive if op == "archive_post" else cl.media_unarchive
+        return {"ok": bool(method(ident(body)))}
     if op in ("saved", "liked"):
         collection = "liked" if op == "liked" else "all"
         items, next_id = cl.collection_medias_v1_chunk(collection, max_id=cursor)

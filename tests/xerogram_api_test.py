@@ -135,6 +135,23 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(response.json["cursor"], "next")
         cl.collection_medias_v1_chunk.assert_called_once_with("liked", max_id="previous")
 
+    def test_post_archive_uses_validated_media_ids_and_paginates(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.archive_medias_paginated_v1.return_value = ([{"pk": "77", "id": "77_11"}], "next")
+        cl.media_archive.return_value = True
+        cl.media_unarchive.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("archived_posts", slot="a", cursor="previous")
+            self.assertEqual(response.json["items"][0]["id"], "77_11")
+            self.assertEqual(response.json["cursor"], "next")
+            for op in ("archive_post", "restore_post"):
+                self.assertEqual(self.post(op, slot="a", id="77_11").json, {"ok": True})
+                self.assertEqual(self.post(op, slot="a", id="invalid").status_code, 400)
+        cl.archive_medias_paginated_v1.assert_called_once_with(amount=24, end_cursor="previous")
+        cl.media_archive.assert_called_once_with("77_11")
+        cl.media_unarchive.assert_called_once_with("77_11")
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

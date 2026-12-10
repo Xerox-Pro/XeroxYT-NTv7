@@ -102,7 +102,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -311,8 +311,15 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
             });
           }}>{(saved[post.id] ?? (post.saved || screen.op === 'saved')) ? '保存済み' : '保存'}</button>
           {post.user?.id === account.user.id && <>
-            <button disabled={sending} onClick={() => void action('pin_post', {id:post.pk})}>固定</button>
-            <button disabled={sending} onClick={() => void action('unpin_post', {id:post.pk})}>固定解除</button>
+            <button disabled={sending} onClick={() => {
+              const restore = screen.op === 'archived_posts';
+              if (window.confirm(restore ? 'この投稿をプロフィールに戻しますか？' : 'この投稿をアーカイブしますか？')) {
+                void action(restore ? 'restore_post' : 'archive_post', {id:post.id},
+                  () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
+              }
+            }}>{screen.op === 'archived_posts' ? 'プロフィールに戻す' : 'アーカイブ'}</button>
+            <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('pin_post', {id:post.pk})}>固定</button>
+            <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('unpin_post', {id:post.pk})}>固定解除</button>
             <button disabled={sending} onClick={() => {
               const text = window.prompt('キャプションを編集', post.caption || '');
               if (text !== null) void action('edit_post', { id: post.id, text }, () => updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), caption: text } : item)));
@@ -566,6 +573,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           {account.user.id === page.user.id ? <>
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
+            <button onClick={()=>open({op:'archived_posts',label:'アーカイブ済みの投稿'})}>アーカイブ済みの投稿</button>
             <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
             <button onClick={() => open({op:'collections', label:'コレクション'})}>コレクション</button>
