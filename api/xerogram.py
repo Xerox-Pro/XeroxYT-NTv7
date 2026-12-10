@@ -928,7 +928,7 @@ def xerogram():
     except (ig.LoginRequired, ig.ClientLoginRequired) as error:
         record_login_error(error)
         raise Failure("IG_SESSION", 401) from None
-    except (ig.ClientNotFoundError, ig.DirectThreadNotFound, ig.DirectMessageNotFound) as error:
+    except (ig.ClientNotFoundError, ig.NotFoundError) as error:
         record_login_error(error)
         raise Failure("NOT_FOUND", 404) from None
     except (ig.ClientError, requests.RequestException) as error:

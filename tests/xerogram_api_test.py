@@ -674,6 +674,21 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(response.json, {"error": "RATE_LIMIT", "retryScope": "login"})
             self.assertEqual(self.post("status").status_code, 200)
 
+    def test_instagram_not_found_errors_map_to_missing_content_without_upstream_details(self):
+        self.cookie()
+        errors = (
+            x.ig.MediaNotFound("upstream details"),
+            x.ig.UserNotFound("upstream details"),
+            x.ig.HighlightNotFound("upstream details"),
+            x.ig.DirectMessageNotFound("upstream details"),
+        )
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "dispatch", side_effect=errors):
+            for op in ("post", "profile", "highlight", "thread"):
+                with self.subTest(op=op):
+                    response = self.post(op, slot="a", id="44")
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(response.json, {"error": "NOT_FOUND"})
+
     def test_rate_errors_have_retry_after(self):
         self.cookie()
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "dispatch", side_effect=x.ig.RateLimitError()):

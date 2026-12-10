@@ -25,7 +25,7 @@ const errors: Record<string, string> = {
   CHALLENGE: 'Instagram公式アプリで本人確認を完了してから接続し直してください。',
   RATE_LIMIT: 'アクセスが集中しています。時間をおいてから操作してください。',
   STORY_UNAVAILABLE: 'ストーリーを表示できません。期限が切れたか、閲覧できないストーリーです。',
-  NOT_FOUND: '投稿またはメッセージが見つかりません。',
+  NOT_FOUND: '指定されたコンテンツやアカウントが見つかりません。削除されたか、閲覧できない可能性があります。',
   INPUT: '入力内容を確認してください。',
   PROFILE_LINK_EXISTS: 'プロフィールにリンクが登録されています。ページを更新してください。',
   AUDIO_INPUT: '2.7 MB以下のM4A音声（AAC）を選択してください。',
