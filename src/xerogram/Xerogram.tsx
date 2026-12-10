@@ -177,7 +177,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const ownHighlight = screen.op === 'highlight' && !!args.own;
   const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
-  const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
+  const searchScreen = ['search', 'search_places', 'search_hashtags'].includes(screen.op);
+  const searchLabel = screen.op === 'search_places' ? '場所名' : screen.op === 'search_hashtags' ? 'ハッシュタグ名' : 'アカウントまたはハッシュタグ';
+  const enabled = !newChat && (!searchScreen || !!args.query);
   const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'notifications', 'pending_inbox', 'hidden_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
@@ -668,6 +670,14 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         }
       }}><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'チャット'}</strong></button>;
     });
+    if (screen.op === 'search_hashtags') return rows.map(item => {
+      const tag = item as {id: string; name: string; count?: number};
+      const query = '#' + tag.name;
+      return <button className="xg-row" key={tag.name} onClick={() => open({op:'search', label:query, args:{query}})}>
+        <strong>{query}</strong>
+        {typeof tag.count === 'number' && <small>{tag.count.toLocaleString('ja-JP')}件</small>}
+      </button>;
+    });
     if (screen.op === 'search_places') return rows.map(item => {
       const place = item as Place;
       return <button className="xg-row" key={place.id} onClick={() => show('place', place.title, place.id)}>
@@ -867,7 +877,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {error && sessionExpired && <button className="xg-shortcut" onClick={() => reconnect(account.user.username)}>
       Instagramに再接続
     </button>}
-    {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
+    {searchScreen && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
       const mediaScreen = screen.op === 'search' && !group && !inviting ? instagramMediaScreen(query) : undefined;
@@ -877,7 +887,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         open({ op: screen.op, label: screen.label, args: { ...searchArgs, query } });
       }
     }}>
-      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':group || inviting ? 'アカウント名' : 'アカウント名・#タグ・Instagramリンク'}
+      <input aria-label={searchLabel} name="query" type="search" placeholder={screen.op !== 'search' ? searchLabel : group || inviting ? 'アカウント名' : 'アカウント名・#タグ・Instagramリンク'}
         defaultValue={String(args.query || '')} maxLength={screen.op === 'search' && !group && !inviting ? 512 : 100} required/>
       <button type="submit">検索</button>
     </form>}
@@ -912,6 +922,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         if (title !== null) void action<{id: string}>('start_chat', {users:members.map(member => member.id), title}, result => show('thread', title || 'グループ', result.id));
       }}>選択した {members.length} 人でグループ作成</button>}
     </>}
+    {screen.op === 'search' && !group && !inviting && <button className="xg-shortcut"
+      onClick={() => open({op:'search_hashtags', label:'ハッシュタグを探す'})}>ハッシュタグを探す</button>}
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => {
       setPostPlace(null);

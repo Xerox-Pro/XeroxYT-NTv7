@@ -515,6 +515,19 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(x.media({"pk": "77", "code": "Some_Post-1"})["code"], "Some_Post-1")
         self.assertIsNone(x.media({"pk": "77", "code": "../Example"})["code"])
 
+    def test_hashtag_search_normalizes_prefix_and_returns_distinct_matches(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.search_hashtags.return_value = [
+            SimpleNamespace(id="1", name="Travel", media_count=42),
+            SimpleNamespace(id="2", name="travel", media_count=42),
+        ]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            result = self.post("search_hashtags", slot="a", query=" #Trav ")
+            self.assertEqual(result.json["items"], [{"id": "1", "name": "Travel", "count": 42}])
+            self.assertEqual(self.post("search_hashtags", slot="a", query="# ").status_code, 400)
+        cl.search_hashtags.assert_called_once_with("Trav")
+
     def test_reel_audio_returns_media_and_forwards_the_cursor(self):
         self.cookie()
         cl = Mock(spec=x.Client)

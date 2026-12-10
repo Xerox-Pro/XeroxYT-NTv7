@@ -608,6 +608,16 @@ def dispatch(cl, op, body):
             items, next_id = cl.hashtag_medias_paginated(tag, amount=20, tab_key=tab, end_cursor=cursor or None)
             return page([media(item) for item in items], next_id)
         return page([person(row) for row in cl.search_users(query, count=20)])
+    if op == "search_hashtags":
+        query = field(body, "query", 100).strip().removeprefix("#").strip()
+        if not query:
+            raise Failure("INPUT", 400)
+        matches = {}
+        for item in cl.search_hashtags(query)[:30]:
+            if isinstance(item.name, str) and 0 < len(item.name) <= 99:
+                matches.setdefault(item.name.casefold(), {"id": str(item.id), "name": item.name,
+                                                          "count": item.media_count})
+        return page(list(matches.values()))
     if op == "search_places":
         results = cl.location_search_name(field(body, "query", 100))
         return page([{"id": str(item.pk), "title": item.name, "detail": item.city or item.address}
