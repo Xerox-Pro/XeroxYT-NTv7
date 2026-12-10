@@ -94,6 +94,16 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
 
+    def test_liked_feed_uses_its_own_collection_and_cursor(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.collection_medias_v1_chunk.return_value = ([{"pk": "77", "id": "77_11"}], "next")
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("liked", slot="a", cursor="previous")
+        self.assertEqual(response.json["items"][0]["id"], "77_11")
+        self.assertEqual(response.json["cursor"], "next")
+        cl.collection_medias_v1_chunk.assert_called_once_with("liked", max_id="previous")
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

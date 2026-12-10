@@ -244,7 +244,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   }
 
   function postCard(post: Post) {
-    const liked = knownLikes[post.id] ?? post.liked;
+    const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
     const isStory = ['story', 'highlight'].includes(screen.op);
     if (screen.op === 'story' && post.expires && Date.parse(post.expires) < Date.now()) return null;
     return <article className={'xg-post' + (screen.op === 'reels' ? ' xg-reel' : '')} key={post.id}>
@@ -273,7 +273,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         </> : <>
           <button disabled={sending} aria-pressed={!!liked} onClick={() => void action(liked ? 'unlike' : 'like', { id: post.id }, () => {
             setLikes(previous => ({ ...previous, [post.id]: !liked }));
-            updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), liked: !liked } : item));
+            updateItems(items => screen.op==='liked' && liked ? items.filter(item => (item as Post).id !== post.id) :
+              items.map(item => (item as Post).id === post.id ? { ...(item as Post), liked: !liked } : item));
           })}>{liked ? '♥ いいね済み' : '♡ いいね'}</button>
           <button onClick={() => open({op:'comments', label:'コメント', args:{id:post.id, ownPost:post.user?.id===account.user.id}})}>コメント</button>
           <button onClick={() => show('post_likers', 'いいね一覧', post.id)}>いいね一覧</button>
@@ -499,6 +500,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     </>}
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
+    {screen.op==='stories' && <button className="xg-shortcut" onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリーを見る</button>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
     {screen.op==='highlights' && !!args.story && <button className="xg-shortcut" disabled={sending} onClick={() => {
       const title=window.prompt('新しいハイライトの名前');
@@ -534,6 +536,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
           <button onClick={() => show('tagged', 'タグ付けされた投稿', page.user.id)}>タグ付け</button>
           {account.user.id === page.user.id ? <>
+            <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
+            <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
             <button onClick={() => open({op:'collections', label:'コレクション'})}>コレクション</button>
             <button onClick={() => open({op:'follow_requests', label:'フォローリクエスト'})}>フォローリクエスト</button>

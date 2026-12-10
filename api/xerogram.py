@@ -408,8 +408,9 @@ def dispatch(cl, op, body):
     if op in ("account_private", "account_public"):
         method = cl.account_set_private if op == "account_private" else cl.account_set_public
         return {"ok": bool(method())}
-    if op == "saved":
-        items, next_id = cl.collection_medias_v1_chunk("all", max_id=cursor)
+    if op in ("saved", "liked"):
+        collection = "liked" if op == "liked" else "all"
+        items, next_id = cl.collection_medias_v1_chunk(collection, max_id=cursor)
         return page([media(item) for item in items], next_id)
     if op in ("close_add", "close_remove"):
         method = cl.close_friend_add if op == "close_add" else cl.close_friend_remove
