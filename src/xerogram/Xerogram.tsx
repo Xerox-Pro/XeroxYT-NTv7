@@ -24,6 +24,17 @@ function instagramMediaScreen(url: string): Screen | undefined {
   if (highlight) return { op: 'highlight', label: 'Instagramのハイライト', args: { id: highlight[1] } };
   const story = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/([A-Za-z0-9_.]{1,30})\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
   if (story) return { op: 'story_by_id', label: 'Instagramのストーリー', args: { username: story[1], id: story[2] } };
+  const place = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/explore\/locations\/([1-9][0-9]{0,29})(?:\/[^/?#]+)?\/?(?:[?#].*)?$/i);
+  if (place) return { op: 'place', label: 'Instagramの場所', args: { id: place[1] } };
+  const hashtag = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/explore\/tags\/([^/?#]+)\/?(?:[?#].*)?$/i);
+  if (hashtag) {
+    try {
+      const value = decodeURIComponent(hashtag[1]);
+      if (/^[\p{L}\p{M}\p{N}_]{1,99}$/u.test(value)) {
+        return { op: 'search', label: '#' + value, args: { query: '#' + value } };
+      }
+    } catch { return undefined; }
+  }
   const profile = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]{1,30})\/?(?:[?#].*)?$/i);
   const username = profile?.[1];
   if (username && !/^(accounts|about|direct|explore|legal|p|reels?|stories|tv)$/i.test(username)) {
