@@ -741,6 +741,22 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(result["video"], cdn + "video.mp4")
         self.assertIsNone(result["audio"])
 
+    def test_related_profiles_use_suggestions_for_the_requested_profile(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        suggestion = {"pk": "33", "username": "related"}
+        cl.user_suggested_profiles.side_effect = [
+            {"users": [suggestion, suggestion, {"pk": "22", "username": "target"}]},
+            x.ig.InvalidTargetUser("Not eligible for chaining."),
+        ]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            visible = self.post("related_profiles", slot="a", id="22")
+            ineligible = self.post("related_profiles", slot="a", id="44")
+        self.assertEqual([person["id"] for person in visible.json["items"]], ["33"])
+        self.assertEqual(ineligible.json["items"], [])
+        self.assertEqual([c.args for c in cl.user_suggested_profiles.call_args_list], [("22",), ("44",)])
+
     def test_remove_follower_passes_only_a_valid_other_user_id(self):
         self.cookie()
         cl = Mock(spec=x.Client)

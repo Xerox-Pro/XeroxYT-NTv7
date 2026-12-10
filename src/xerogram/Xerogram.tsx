@@ -704,7 +704,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         </div>}
       </article>;
     });
-    if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers', 'comment_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
+    if (['suggestions', 'related_profiles', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers', 'comment_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
       const person = item as Person;
       if ((group || inviting) && screen.op === 'search') {
         if (person.id===account.user.id || excluded.includes(person.id)) return null;
@@ -880,6 +880,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           <button onClick={() => show('highlights', 'ハイライト', page.user.id)}>ハイライト</button>
           <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
           <button onClick={() => show('tagged', 'タグ付けされた投稿', page.user.id)}>タグ付け</button>
+          {!ownProfile && <button onClick={() => show('related_profiles', '関連アカウント', page.user.id)}>関連アカウント</button>}
           <button onClick={() => open({
             op:'share_post_targets', label:'プロフィールをDMで共有', args:{id:page.user.id, kind:'profile'},
           })}>DMで共有</button>

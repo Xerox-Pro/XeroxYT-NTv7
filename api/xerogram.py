@@ -502,6 +502,18 @@ def dispatch(cl, op, body):
     if op == "tagged":
         items, next_id = cl.usertag_medias_paginated_v1(ident(body), amount=18, end_cursor=cursor)
         return page([media(item) for item in items], next_id)
+    if op == "related_profiles":
+        target = field(body, "id", 100, r"[1-9][0-9]*")
+        try:
+            result = cl.user_suggested_profiles(target)
+        except ig.InvalidTargetUser:
+            return page([])
+        profiles = {}
+        for item in result.get("users") or []:
+            user = person(item)
+            if user["id"] and user["username"] and user["id"] not in (target, str(cl.user_id)):
+                profiles.setdefault(user["id"], user)
+        return page(list(profiles.values())[:30])
     if op == "suggestions":
         return page([person(row) for row in cl.fbsearch_suggested_profiles(str(cl.user_id))[:30]])
     if op in ("post", "post_by_shortcode"):
