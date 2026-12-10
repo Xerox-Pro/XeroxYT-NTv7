@@ -312,6 +312,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           link: String(values.get('storyLink') || '').trim(),
           mention: String(values.get('storyMention') || '').trim(),
           hashtag: String(values.get('storyHashtag') || '').trim(),
+          pollQuestion: String(values.get('pollQuestion') || '').trim(),
+          pollFirst: String(values.get('pollFirst') || '').trim(),
+          pollSecond: String(values.get('pollSecond') || '').trim(),
         } : {}),
       }, result => {
         setPhotos(false);
@@ -889,6 +892,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         <input name="storyLink" type="url" maxLength={2048} placeholder="リンク（任意）" aria-label="ストーリーに付けるリンク"/>
         <input name="storyMention" maxLength={31} placeholder="@ユーザー名（任意）" aria-label="ストーリーのメンション"/>
         <input name="storyHashtag" maxLength={100} placeholder="#ハッシュタグ（任意）" aria-label="ストーリーのハッシュタグ"/>
+        <details>
+          <summary>投票を追加</summary>
+          <input name="pollQuestion" maxLength={80} placeholder="質問" aria-label="投票の質問"/>
+          <input name="pollFirst" maxLength={40} placeholder="選択肢 1" aria-label="投票の選択肢 1"/>
+          <input name="pollSecond" maxLength={40} placeholder="選択肢 2" aria-label="投票の選択肢 2"/>
+        </details>
       </>}
       {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
         <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>

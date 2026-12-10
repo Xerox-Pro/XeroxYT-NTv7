@@ -23,7 +23,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
-from instagrapi.types import StoryHashtag, StoryLink, StoryMention
+from instagrapi.types import StoryHashtag, StoryLink, StoryMention, StoryPoll
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -349,6 +349,13 @@ def story_upload_options(cl, body):
     if username:
         user = cl.user_info_by_username_v1(username)
         options["mentions"] = [StoryMention(user=as_dict(user), x=0.5, y=0.82, width=0.45, height=0.1, rotation=0)]
+    question = field(body, "pollQuestion", 80, optional=True).strip()
+    choices = [field(body, key, 40, optional=True).strip() for key in ("pollFirst", "pollSecond")]
+    if question or any(choices):
+        if not question or not all(choices) or choices[0].casefold() == choices[1].casefold():
+            raise Failure("STORY_POLL_INPUT", 400)
+        options["polls"] = [StoryPoll(question=question, options=choices, x=0.5, y=0.4,
+                                     width=0.75, height=0.22)]
     return options
 
 

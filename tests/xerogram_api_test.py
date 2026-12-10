@@ -329,6 +329,15 @@ class XerogramTest(unittest.TestCase):
         cl.photo_upload_to_story.assert_called_once()
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_story_poll_requires_a_question_and_distinct_choices(self):
+        cl = Mock(spec=x.Client)
+        question = {"pollQuestion": " Where? ", "pollFirst": " Park ", "pollSecond": "Beach"}
+        poll, = x.story_upload_options(cl, question)["polls"]
+        self.assertEqual((poll.question, poll.options), ("Where?", ["Park", "Beach"]))
+        for invalid in ({**question, "pollSecond": "park"}, {"pollFirst": "Park"}, {"pollQuestion": "Where?"}):
+            with self.assertRaises(x.Failure):
+                x.story_upload_options(cl, invalid)
+
     def test_story_mentions_and_hashtags_use_resolved_instagram_entities(self):
         cl = Mock(spec=x.Client)
         cl.user_info_by_username_v1.return_value = {"pk": "22", "username": "sample"}
