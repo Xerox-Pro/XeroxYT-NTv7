@@ -277,6 +277,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     if ((singlePhoto && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > ((hasVideo || hasAudio) ? 2_700_000 : 3_000_000)) {
       setError(hasAudio ? '音声は1本、2.7 MBまで選べます。' : hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
+    const sharedPostUrl = String(values.get('sharedPostUrl') || '').trim();
+    const sharedPost = sharedPostUrl ? instagramMediaScreen(sharedPostUrl) : undefined;
+    if (sharedPostUrl && sharedPost?.op !== 'post_by_shortcode') {
+      setError('共有するInstagram投稿のリンクを入力してください。');
+      return;
+    }
     if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : ownHighlight ? 'ハイライトのカバーを変更しますか？' : thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
     try {
       const payload = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
@@ -314,6 +320,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         location: ['feed', 'stories', 'reels'].includes(screen.op) ? postPlace?.id : undefined,
         taggedUsername: String(values.get('taggedUsername') || '').trim() || undefined,
         ...(screen.op === 'stories' ? {
+          sharedPostCode: sharedPost?.args?.code,
           link: String(values.get('storyLink') || '').trim(),
           mention: String(values.get('storyMention') || '').trim(),
           hashtag: String(values.get('storyHashtag') || '').trim(),
@@ -385,6 +392,11 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {isStory && !!post.storyHashtags?.length && <div className="xg-actions">
         {post.storyHashtags.map(tag => <button key={tag} onClick={() => open({op:'search', label:'検索', args:{query:'#' + tag}})}>
           #{tag}
+        </button>)}
+      </div>}
+      {isStory && !!post.storySharedPosts?.length && <div className="xg-actions">
+        {post.storySharedPosts.map((id, index) => <button key={id} onClick={() => show('post', '共有された投稿', id)}>
+          共有された投稿を開く{(post.storySharedPosts?.length ?? 0) > 1 ? ' ' + (index + 1) : ''}
         </button>)}
       </div>}
       {isStory && post.storyPolls?.map(poll => {
@@ -981,6 +993,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {['feed', 'reels'].includes(screen.op) && <input name="taggedUsername" maxLength={31}
         placeholder="@タグ付けするユーザー（任意）" aria-label="タグ付けするユーザー"/>}
       {screen.op === 'stories' && <>
+        <input name="sharedPostUrl" type="url" maxLength={2048} placeholder="共有する投稿のリンク（任意）" aria-label="ストーリーで共有する投稿"/>
         <input name="storyLink" type="url" maxLength={2048} placeholder="リンク（任意）" aria-label="ストーリーに付けるリンク"/>
         <input name="storyMention" maxLength={31} placeholder="@ユーザー名（任意）" aria-label="ストーリーのメンション"/>
         <input name="storyHashtag" maxLength={100} placeholder="#ハッシュタグ（任意）" aria-label="ストーリーのハッシュタグ"/>

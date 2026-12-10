@@ -24,7 +24,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
-from instagrapi.types import StoryHashtag, StoryLink, StoryLocation, StoryMention, StoryPoll, Usertag
+from instagrapi.types import StoryHashtag, StoryLink, StoryLocation, StoryMedia, StoryMention, StoryPoll, Usertag
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -299,8 +299,12 @@ def media(item):
                 and all(isinstance(choice, str) and choice.strip() for choice in choices)):
             polls.append({"id": poll_id, "question": question, "choices": choices,
                           "canVote": bool(poll.get("viewer_can_vote")) and not poll.get("finished")})
+    shared_posts = list(dict.fromkeys(
+        str(post["media_pk"]) for post in item.get("medias") or []
+        if isinstance(post, dict) and re.fullmatch(r"[1-9][0-9]{0,29}", str(post.get("media_pk")))
+    ))
     return {"place": place, "taggedPeople": list(tagged_people.values()), "storyLinks": sorted(links),
-            "storyHashtags": sorted(hashtags), "storyPolls": polls, "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
+            "storyHashtags": sorted(hashtags), "storyPolls": polls, "storySharedPosts": shared_posts, "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
             "caption": item.get("caption_text"), "user": person(item["user"]) if item.get("user") else None,
             "image": media_url(item.get("thumbnail_url")), "video": media_url(item.get("video_url")),
             "items": [{"image": media_url(x.get("thumbnail_url")), "video": media_url(x.get("video_url"))}
@@ -377,17 +381,23 @@ def story_upload_options(cl, body):
     if username:
         user = cl.user_info_by_username_v1(username)
         options["mentions"] = [StoryMention(user=as_dict(user), x=0.5, y=0.82, width=0.45, height=0.1, rotation=0)]
+    shortcode = field(body, "sharedPostCode", 24, r"[A-Za-z0-9_-]+", optional=True)
     question = field(body, "pollQuestion", 80, optional=True).strip()
     choices = [field(body, key, 40, optional=True).strip() for key in ("pollFirst", "pollSecond")]
     if question or any(choices):
         if not question or not all(choices) or choices[0].casefold() == choices[1].casefold():
             raise Failure("STORY_POLL_INPUT", 400)
-        options["polls"] = [StoryPoll(question=question, options=choices, x=0.5, y=0.4,
-                                     width=0.75, height=0.22)]
+        options["polls"] = [StoryPoll(question=question, options=choices, x=0.5, y=0.55 if shortcode else 0.4,
+                                     width=0.75, height=0.16 if shortcode else 0.22)]
     location = upload_location(cl, body).get("location")
     if location is not None:
         options["locations"] = [StoryLocation(location=location, x=0.5, y=0.16, width=0.45,
                                              height=0.1, rotation=0)]
+    if shortcode:
+        post = cl.media_info(str(cl.media_pk_from_code(shortcode)))
+        options["medias"] = [StoryMedia(media_pk=int(post.pk), user_id=int(post.user.pk),
+                                       media_code=post.code, product_type=post.product_type,
+                                       y=0.34, width=0.62, height=0.22)]
     return options
 
 

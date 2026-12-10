@@ -353,6 +353,20 @@ class XerogramTest(unittest.TestCase):
         cl.photo_upload_to_story.assert_called_once()
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_story_reshare_resolves_and_exposes_the_original_post(self):
+        cl = Mock(spec=x.Client)
+        cl.media_pk_from_code.return_value = 77
+        cl.media_info.return_value = SimpleNamespace(pk="77", user=SimpleNamespace(pk="22"),
+                                                     code="Example", product_type="feed")
+        sticker, = x.story_upload_options(cl, {"sharedPostCode": "Example"})["medias"]
+        cl.media_pk_from_code.assert_called_once_with("Example")
+        cl.media_info.assert_called_once_with("77")
+        self.assertEqual((sticker.media_pk, sticker.user_id, sticker.media_code), (77, 22, "Example"))
+        data = {"pk": "88", "medias": [sticker.model_dump(mode="json"), {"media_pk": 77}, {"media_pk": "bad"}]}
+        self.assertEqual(x.media(data)["storySharedPosts"], ["77"])
+        with self.assertRaises(x.Failure):
+            x.story_upload_options(cl, {"sharedPostCode": "../Example"})
+
     def test_story_location_uses_a_resolved_place(self):
         cl = Mock(spec=x.Client)
         cl.location_info_v1.return_value = {"pk": 25, "name": "Park"}
