@@ -18,13 +18,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const token = process.env.MEDIA_RELAY_TOKEN;
   let response;
   const mediaUrl = url.searchParams.get('url');
+  let relayPath = url;
   if (url.searchParams.get('kind') === 'hls' &&
       mediaUrl && providerOrigins.some(origin => mediaUrl.startsWith(origin + '/api/manifest/'))) {
     response = await handleMediaRequest(request, process.env);
+    if (!response?.ok) {
+      const master = new URL(mediaUrl);
+      if (master.pathname.startsWith('/api/manifest/hls_variant/')) {
+        master.hostname = 'www.youtube.com';
+        relayPath = new URL(url);
+        relayPath.searchParams.set('url', master.href);
+      }
+    }
   }
   if (!response?.ok && token && url.pathname === '/api/media-track' && req.method === 'GET') {
     await response?.body?.cancel();
-    const relay = new URL(url.pathname + url.search, 'https://xeroxyt-ntv7-media.xeroxapps.workers.dev');
+    const relay = new URL(relayPath.pathname + relayPath.search, 'https://xeroxyt-ntv7-media.xeroxapps.workers.dev');
     const headers = new Headers({Authorization: 'Bearer ' + token});
     const range = request.headers.get('Range');
     if (range) headers.set('Range', range);
