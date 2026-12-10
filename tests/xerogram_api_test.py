@@ -329,6 +329,19 @@ class XerogramTest(unittest.TestCase):
         cl.photo_upload_to_story.assert_called_once()
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_story_mentions_and_hashtags_use_resolved_instagram_entities(self):
+        cl = Mock(spec=x.Client)
+        cl.user_info_by_username_v1.return_value = {"pk": "22", "username": "sample"}
+        cl.hashtag_info_v1.return_value = {"id": "30", "name": "旅行"}
+        options = x.story_upload_options(cl, {"mention": "@sample", "hashtag": "#旅行"})
+        self.assertEqual(options["mentions"][0].user.pk, "22")
+        self.assertEqual(options["hashtags"][0].hashtag.name, "旅行")
+        self.assertNotEqual(options["mentions"][0].y, options["hashtags"][0].y)
+        cl.user_info_by_username_v1.assert_called_once_with("sample")
+        cl.hashtag_info_v1.assert_called_once_with("旅行")
+        with self.assertRaises(x.Failure):
+            x.story_upload_options(cl, {"hashtag": "../example"})
+
     def test_photo_post_resolves_a_selected_location_before_upload(self):
         self.cookie()
         cl = Mock(spec=x.Client)

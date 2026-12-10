@@ -23,7 +23,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
-from instagrapi.types import StoryLink
+from instagrapi.types import StoryHashtag, StoryLink, StoryMention
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -330,18 +330,26 @@ def highlight_cover_url(item):
     return None
 
 
-def story_upload_options(body):
+def story_upload_options(cl, body):
     value = field(body, "link", 2048, optional=True)
-    if not value:
-        return {}
-    url = external_link(value)
-    if not url:
-        raise Failure("STORY_LINK_INPUT", 400)
-    try:
-        link = StoryLink(webUri=url)
-    except ValueError:
-        raise Failure("STORY_LINK_INPUT", 400) from None
-    return {"links": [link]}
+    username = field(body, "mention", 31, r"@?[A-Za-z0-9_.]{1,30}", optional=True).removeprefix("@")
+    hashtag = field(body, "hashtag", 100, r"#?\w{1,99}", optional=True).removeprefix("#")
+    options = {}
+    if value:
+        url = external_link(value)
+        if not url:
+            raise Failure("STORY_LINK_INPUT", 400)
+        try:
+            options["links"] = [StoryLink(webUri=url)]
+        except ValueError:
+            raise Failure("STORY_LINK_INPUT", 400) from None
+    if hashtag:
+        tag = cl.hashtag_info_v1(hashtag)
+        options["hashtags"] = [StoryHashtag(hashtag=tag, x=0.5, y=0.68, width=0.45, height=0.1, rotation=0)]
+    if username:
+        user = cl.user_info_by_username_v1(username)
+        options["mentions"] = [StoryMention(user=as_dict(user), x=0.5, y=0.82, width=0.45, height=0.1, rotation=0)]
+    return options
 
 
 def upload_location(cl, body):
@@ -379,7 +387,7 @@ def upload_photo(cl, op, body):
             return message(cl.direct_send_photo(paths[0], thread_ids=[int(ident(body))]))
         caption = field(body, "text", 2200, optional=True)
         if op == "upload_story":
-            return media(cl.photo_upload_to_story(paths[0], caption=caption, **story_upload_options(body)))
+            return media(cl.photo_upload_to_story(paths[0], caption=caption, **story_upload_options(cl, body)))
         location = upload_location(cl, body)
         result = cl.photo_upload(paths[0], caption, **location) if len(paths) == 1 else cl.album_upload(paths, caption, **location)
         return media(result)
@@ -413,7 +421,7 @@ def upload_video(cl, op, body):
                   "upload_story_video": cl.video_upload_to_story}[op]
         options = upload_location(cl, body) if op == "upload_video" else {}
         if op == "upload_story_video":
-            options = story_upload_options(body)
+            options = story_upload_options(cl, body)
         return media(method(path, caption, thumbnail=cover, **options))
 
 
