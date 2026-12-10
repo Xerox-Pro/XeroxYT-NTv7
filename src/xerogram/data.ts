@@ -28,6 +28,7 @@ const errors: Record<string, string> = {
   NOT_FOUND: '指定されたコンテンツやアカウントが見つかりません。削除されたか、閲覧できない可能性があります。',
   INPUT: '入力内容を確認してください。',
   PROFILE_LINK_EXISTS: 'プロフィールにリンクが登録されています。ページを更新してください。',
+  STORY_LINK_INPUT: 'ストーリーに付けるリンクは、https:// または http:// で始まるURLを入力してください。',
   AUDIO_INPUT: '2.7 MB以下のM4A音声（AAC）を選択してください。',
   VIDEO_INPUT: '60秒以内・2.7 MB以下のMP4（H.264推奨）を選択してください。',
   SESSION_SIZE: 'このアカウントのセッションを端末に保存できませんでした。',

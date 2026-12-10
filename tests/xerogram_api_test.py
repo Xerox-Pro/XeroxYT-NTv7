@@ -312,6 +312,23 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_photo_story_adds_a_validated_link(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.photo_upload_to_story.return_value = {"id": "77_11"}
+        image = BytesIO()
+        Image.new("RGB", (16, 16)).save(image, "JPEG")
+        photos = [base64.b64encode(image.getvalue()).decode()]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            result = self.post("upload_story", slot="a", photos=photos, link="https://example.com/story")
+            self.assertEqual(result.json["id"], "77_11")
+            for url in ("javascript:alert(1)", "https://example.com:bad-port/story"):
+                invalid = self.post("upload_story", slot="a", photos=photos, link=url)
+                self.assertEqual(invalid.status_code, 400)
+                self.assertEqual(invalid.json, {"error": "STORY_LINK_INPUT"})
+        cl.photo_upload_to_story.assert_called_once()
+        self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
+
     def test_photo_post_resolves_a_selected_location_before_upload(self):
         self.cookie()
         cl = Mock(spec=x.Client)
@@ -688,7 +705,7 @@ class XerogramTest(unittest.TestCase):
             temporary_paths.append(path)
             self.assertEqual(path.read_bytes(), video)
 
-        def publish(path, caption, thumbnail):
+        def publish(path, caption, thumbnail, links=None):
             inspect_file(path)
             self.assertEqual(caption, "Test video")
             temporary_paths.append(thumbnail)
@@ -708,12 +725,14 @@ class XerogramTest(unittest.TestCase):
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
             for op in ("upload_video", "upload_reel", "upload_story_video"):
                 with self.subTest(op=op):
-                    response = self.post(op, slot="a", text="Test video", **fields)
+                    options = {"link": "https://example.com/video"} if op == "upload_story_video" else {}
+                    response = self.post(op, slot="a", text="Test video", **fields, **options)
                     self.assertEqual(response.json["id"], "77_11")
             response = self.post("send_video", slot="a", id="44", video=fields["video"])
             self.assertEqual(response.json["id"], "8")
         for method in (cl.video_upload, cl.clip_upload, cl.video_upload_to_story, cl.direct_send_video):
             method.assert_called_once()
+        self.assertEqual(str(cl.video_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/video")
         self.assertEqual(len(temporary_paths), 7)
         self.assertTrue(all(not path.exists() for path in temporary_paths))
 

@@ -23,6 +23,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
+from instagrapi.types import StoryLink
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -329,6 +330,20 @@ def highlight_cover_url(item):
     return None
 
 
+def story_upload_options(body):
+    value = field(body, "link", 2048, optional=True)
+    if not value:
+        return {}
+    url = external_link(value)
+    if not url:
+        raise Failure("STORY_LINK_INPUT", 400)
+    try:
+        link = StoryLink(webUri=url)
+    except ValueError:
+        raise Failure("STORY_LINK_INPUT", 400) from None
+    return {"links": [link]}
+
+
 def upload_location(cl, body):
     location_id = field(body, "location", 100, r"[1-9][0-9]*", optional=True)
     return {"location": cl.location_info_v1(int(location_id))} if location_id else {}
@@ -364,7 +379,7 @@ def upload_photo(cl, op, body):
             return message(cl.direct_send_photo(paths[0], thread_ids=[int(ident(body))]))
         caption = field(body, "text", 2200, optional=True)
         if op == "upload_story":
-            return media(cl.photo_upload_to_story(paths[0], caption=caption))
+            return media(cl.photo_upload_to_story(paths[0], caption=caption, **story_upload_options(body)))
         location = upload_location(cl, body)
         result = cl.photo_upload(paths[0], caption, **location) if len(paths) == 1 else cl.album_upload(paths, caption, **location)
         return media(result)
@@ -396,8 +411,10 @@ def upload_video(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
                   "upload_story_video": cl.video_upload_to_story}[op]
-        location = upload_location(cl, body) if op == "upload_video" else {}
-        return media(method(path, caption, thumbnail=cover, **location))
+        options = upload_location(cl, body) if op == "upload_video" else {}
+        if op == "upload_story_video":
+            options = story_upload_options(body)
+        return media(method(path, caption, thumbnail=cover, **options))
 
 
 def dispatch(cl, op, body):

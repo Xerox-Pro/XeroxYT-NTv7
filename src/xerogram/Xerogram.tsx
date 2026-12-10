@@ -308,6 +308,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       await action<Message | Post>(op, {
         ...uploadData, text: values.get('caption') || '', id: args.id,
         location: screen.op === 'feed' ? postPlace?.id : undefined,
+        link: screen.op === 'stories' ? String(values.get('storyLink') || '').trim() : undefined,
       }, result => {
         setPhotos(false);
         setPostPlace(null);
@@ -876,6 +877,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {photos && <form className="xg-compose" onSubmit={upload}>
       <input name="photos" type="file" accept={singlePhoto ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : ownHighlight ? 'カバー写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
       {!thread && !singlePhoto && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
+      {screen.op === 'stories' && <input name="storyLink" type="url" maxLength={2048}
+        placeholder="リンク（任意）" aria-label="ストーリーに付けるリンク"/>}
       {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
         <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>
         <button type="button" disabled={sending} onClick={() => { setPostPlace(null); setPlaceResults(null); }}>場所タグを外す</button>
