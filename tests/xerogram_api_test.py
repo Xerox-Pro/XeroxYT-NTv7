@@ -465,6 +465,23 @@ class XerogramTest(unittest.TestCase):
         cl.set_external_url.assert_called_once_with("https://example.com/path")
         self.assertEqual([call.args for call in cl.user_info_v1.call_args_list], [("11",), ("11",)])
 
+    def test_profile_lookup_by_username_loads_posts_for_the_resolved_account(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        cl.user_info_by_username_v1.return_value = {"pk": "22", "username": "sample"}
+        cl.user_medias_paginated_v1.return_value = ([{"pk": "77", "id": "77_22"}], "next")
+        cl.user_friendship_v1.return_value = None
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("profile", slot="a", username="sample", cursor="prev")
+            self.assertEqual(response.json["user"]["id"], "22")
+            self.assertEqual(response.json["items"][0]["id"], "77_22")
+            self.assertEqual(response.json["cursor"], "next")
+            self.assertEqual(self.post("profile", slot="a", username="https://example.com/").status_code, 400)
+        cl.user_info_by_username_v1.assert_called_once_with("sample")
+        cl.user_medias_paginated_v1.assert_called_once_with("22", amount=18, end_cursor="prev")
+        cl.user_info_v1.assert_not_called()
+
     def test_profile_links_filter_unsafe_urls_and_validate_removal(self):
         self.cookie()
         cl = Mock(spec=x.Client)

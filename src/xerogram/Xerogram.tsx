@@ -21,6 +21,11 @@ function instagramMediaScreen(url: string): Screen | undefined {
   if (post) return { op: 'post_by_shortcode', label: 'Instagramの投稿', args: { code: post[1] } };
   const story = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/([A-Za-z0-9_.]{1,30})\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
   if (story) return { op: 'story_by_id', label: 'Instagramのストーリー', args: { username: story[1], id: story[2] } };
+  const profile = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/([A-Za-z0-9_.]{1,30})\/?(?:[?#].*)?$/i);
+  const username = profile?.[1];
+  if (username && !/^(accounts|about|direct|explore|legal|p|reels?|stories|tv)$/i.test(username)) {
+    return { op: 'profile', label: '@' + username, args: { username } };
+  }
 }
 
 function Media({ asset, auto = false, label = 'メディア', onRefresh }: { asset: Asset; auto?: boolean; label?: string; onRefresh?: () => void }) {
@@ -112,7 +117,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const searchingTag = screen.op === 'search' && !group && !inviting && String(args.query || '').startsWith('#');
   const excluded = Array.isArray(args.excluded) ? args.excluded : [];
   const thread = screen.op === 'thread';
-  const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
+  const ownProfile = screen.op === 'profile' && (args.id || page?.user?.id) === account.user.id;
   const ownHighlight = screen.op === 'highlight' && !!args.own;
   const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
@@ -670,7 +675,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         open({ op: screen.op, label: screen.label, args: { ...searchArgs, query } });
       }
     }}>
-      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':group || inviting ? 'アカウント名' : 'アカウント名・#タグ・投稿リンク'}
+      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':group || inviting ? 'アカウント名' : 'アカウント名・#タグ・Instagramリンク'}
         defaultValue={String(args.query || '')} maxLength={screen.op === 'search' && !group && !inviting ? 512 : 100} required/>
       <button type="submit">検索</button>
     </form>}
