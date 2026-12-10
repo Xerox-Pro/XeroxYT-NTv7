@@ -205,7 +205,11 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       const cursor = older ? status.current.page?.cursor : undefined;
       const known = thread && !older ? Object.fromEntries(((status.current.page?.items || []) as Message[])
         .slice(0, 20).filter(item => item.revision).map(item => [item.id, item.revision])) : undefined;
-      const incoming = await request<Page>(screen.op, { ...args, slot: account.slot, cursor, ...(thread && !older ? { seen: firstOpen, known } : {}) }, true);
+      const seenPosts = screen.op === 'feed' && cursor ? ((status.current.page?.items || []) as Post[])
+        .slice(-100).map(post => post.id).filter(id => /^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(id)) : undefined;
+      const incoming = await request<Page>(screen.op, {
+        ...args, slot: account.slot, cursor, seenPosts, ...(thread && !older ? { seen: firstOpen, known } : {}),
+      }, true);
       const next = thread ? restoreThreadDelta(status.current.page, incoming) : incoming;
       if (!status.current.alive) return;
       const result = thread && !older ? reconcileThread(status.current.page, next) : mergePage(status.current.page, next, older);

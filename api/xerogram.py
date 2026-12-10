@@ -586,7 +586,15 @@ def dispatch(cl, op, body):
         return upload_photo(cl, op, body)
     cursor = field(body, "cursor", 2000, optional=True)
     if op == "feed":
-        data = cl.get_timeline_feed(reason="paginating" if cursor else "pull_to_refresh", max_id=cursor or None)
+        options = {}
+        if cursor and "seenPosts" in body:
+            ids = body["seenPosts"]
+            if (not isinstance(ids, list) or len(ids) > 100
+                    or any(not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,30}(?:_[0-9]{1,30})?", value) for value in ids)):
+                raise Failure("INPUT", 400)
+            options["seen_posts"] = list(dict.fromkeys(ids))
+        data = cl.get_timeline_feed(reason="paginating" if cursor else "pull_to_refresh",
+                                    max_id=cursor or None, **options)
         return page(feed_media(data.get("feed_items", [])), data.get("next_max_id"))
     if op == "reels":
         data = cl.private_request("clips/discover/", data=" ", params={"max_id": cursor} if cursor else {})

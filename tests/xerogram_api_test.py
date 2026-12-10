@@ -85,7 +85,8 @@ class XerogramTest(unittest.TestCase):
             client.authorization_data = {"ds_user_id": "11"}
             return True
 
-        def feed(client, reason, max_id):
+        def feed(client, reason, max_id, seen_posts=None):
+            self.assertEqual(seen_posts, ["77_11"] if max_id else None)
             self.assertEqual(client.user_id, 11)
             self.assertEqual(reason, "paginating" if max_id else "pull_to_refresh")
             pk = "78" if max_id else "77"
@@ -103,7 +104,8 @@ class XerogramTest(unittest.TestCase):
             first = self.post("feed", slot="a")
             self.assertEqual([item["id"] for item in first.json["items"]], ["77_11"])
             self.assertEqual(first.json["cursor"], "next")
-            second = self.post("feed", slot="a", cursor=first.json["cursor"])
+            second = self.post("feed", slot="a", cursor=first.json["cursor"], seenPosts=["77_11", "77_11"])
+            self.assertEqual(self.post("feed", slot="a", cursor="next", seenPosts=["77,78"]).status_code, 400)
             self.assertEqual([item["id"] for item in second.json["items"]], ["78_11"])
             self.assertEqual(second.json["cursor"], "")
             self.assertEqual(self.post("logout", slot="a").json, {"ok": True})
