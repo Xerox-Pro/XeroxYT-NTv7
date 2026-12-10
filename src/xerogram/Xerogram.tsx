@@ -712,9 +712,21 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         return <label key={person.id} className="xg-row"><input type="checkbox" checked={checked} disabled={!checked && members.length >= 8}
           onChange={() => setMembers(previous => checked ? previous.filter(member => member.id !== person.id) : [...previous, person])}/><Avatar person={person}/>@{person.username}</label>;
       }
-      return <button className="xg-row xg-person" key={person.id} onClick={() => screen.op === 'stories' ? show('story', '@' + person.username, person.id) : profile(person)}>
+      const profileButton = <button className="xg-row xg-person" key={person.id}
+        onClick={() => screen.op === 'stories' ? show('story', '@' + person.username, person.id) : profile(person)}>
         <Avatar person={person}/><span><strong>@{person.username}</strong><small>{person.name}</small></span>
       </button>;
+      if (screen.op !== 'followers' || args.id !== account.user.id || person.id === account.user.id) return profileButton;
+      return <div className="xg-follower-row" key={person.id}>
+        {profileButton}
+        <button className="xg-shortcut" disabled={sending} aria-label={'@' + person.username + ' をフォロワーから削除'}
+          onClick={() => {
+            if (window.confirm('@' + person.username + ' をフォロワーから削除しますか？')) {
+              void action('remove_follower', {id:person.id}, () =>
+                updateItems(items => items.filter(item => (item as Person).id !== person.id)));
+            }
+          }}>削除</button>
+      </div>;
     });
     if (screen.op === 'profile' || (screen.op === 'search' && String(args.query).startsWith('#'))) return gallery(rows as Post[]);
     return rows.map(row => postCard(row as Post));

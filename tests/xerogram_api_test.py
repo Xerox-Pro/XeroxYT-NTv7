@@ -741,6 +741,17 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(result["video"], cdn + "video.mp4")
         self.assertIsNone(result["audio"])
 
+    def test_remove_follower_passes_only_a_valid_other_user_id(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        cl.user_remove_follower.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("remove_follower", slot="a", id="22").json, {"ok": True})
+            self.assertEqual(self.post("remove_follower", slot="a", id="11").status_code, 400)
+            self.assertEqual(self.post("remove_follower", slot="a", id="22_11").status_code, 400)
+        cl.user_remove_follower.assert_called_once_with("22")
+
     def test_follow_and_cancel_preserve_pending_request_status(self):
         self.cookie()
         cl = Mock(spec=x.Client)

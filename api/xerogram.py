@@ -536,6 +536,11 @@ def dispatch(cl, op, body):
         getter = cl.user_followers_v1_chunk if op == "followers" else cl.user_following_v1_chunk
         items, next_id = getter(ident(body), max_amount=30, max_id=cursor)
         return page([person(item) for item in items], next_id)
+    if op == "remove_follower":
+        follower = field(body, "id", 100, r"[1-9][0-9]*")
+        if follower == str(cl.user_id):
+            raise Failure("INPUT", 400)
+        return {"ok": bool(cl.user_remove_follower(follower))}
     if op in ("follow", "unfollow"):
         user = ident(body)
         ok = (cl.user_follow if op == "follow" else cl.user_unfollow)(user)
