@@ -657,6 +657,11 @@ def dispatch(cl, op, body):
         return page([person(item["user"]) for item in tray[:60] if item.get("user")])
     if op == "archived_stories":
         return page([media(row) for row in cl.archive_stories_v1(amount=24)])
+    if op == "story_by_id":
+        story_id = field(body, "id", 30, r"[0-9]+")
+        story = cl.story_info_v1(story_id)
+        expires = story.taken_at + timedelta(hours=24)
+        return page([{**media(story), "expires": expires.isoformat()}])
     if op == "story":
         return page([{**media(row), "expires": (row.taken_at + timedelta(hours=24)).isoformat()}
                      for row in cl.user_stories_v1(ident(body), amount=24)])

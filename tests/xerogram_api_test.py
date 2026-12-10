@@ -336,6 +336,20 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("search", slot="a", query="#").status_code, 400)
         cl.hashtag_medias_paginated.assert_called_once_with("旅行", amount=20, tab_key="clips", end_cursor="prev")
 
+    def test_story_permalink_resolves_only_numeric_story_identifiers(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        cl.story_info_v1.return_value = Mock(taken_at=now, **{
+            "model_dump.return_value": {"pk": "77", "id": "77_11"},
+        })
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("story_by_id", slot="a", id="77")
+            self.assertEqual(response.json["items"][0]["id"], "77_11")
+            self.assertEqual(response.json["items"][0]["expires"], "2026-12-11T12:00:00+00:00")
+            self.assertEqual(self.post("story_by_id", slot="a", id="77_11").status_code, 400)
+        cl.story_info_v1.assert_called_once_with("77")
+
     def test_post_shortcode_resolves_without_accepting_a_url(self):
         self.cookie()
         cl = Mock(spec=x.Client)

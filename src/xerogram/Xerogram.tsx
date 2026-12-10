@@ -106,7 +106,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -294,8 +294,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
 
   function postCard(post: Post) {
     const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
-    const isStory = ['story', 'highlight', 'archived_stories'].includes(screen.op);
-    if (screen.op === 'story' && post.expires && Date.parse(post.expires) < Date.now()) return null;
+    const activeStory = screen.op === 'story' || screen.op === 'story_by_id';
+    const isStory = activeStory || ['highlight', 'archived_stories'].includes(screen.op);
+    if (activeStory && post.expires && Date.parse(post.expires) < Date.now()) return null;
     return <article className={'xg-post' + (screen.op === 'reels' ? ' xg-reel' : '')} key={post.id}>
       {post.user && <button className="xg-person" onClick={() => profile(post.user)}><Avatar person={post.user}/><strong>@{post.user.username}</strong></button>}
       <div className="xg-assets">{(post.items?.length ? post.items : [post]).map((asset, index) =>
@@ -314,19 +315,19 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       </details>}
       <div className="xg-actions">
         {isStory ? <>
-          {screen.op === 'story' && <button onClick={() => open({
+          {activeStory && <button onClick={() => open({
             op:'share_post_targets', label:'ストーリーをDMで共有', args:{id:post.id, kind:'story'},
           })}>DMで共有</button>}
-          {screen.op === 'story' && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
+          {activeStory && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
           {screen.op !== 'archived_stories' && <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>}
-          {['story', 'archived_stories'].includes(screen.op) && post.user?.id===account.user.id && <button onClick={() => open({
+          {(activeStory || screen.op === 'archived_stories') && post.user?.id===account.user.id && <button onClick={() => open({
             op:'highlights', label:'ハイライトに追加', args:{id:account.user.id, story:post.id},
           })}>ハイライトに追加</button>}
           {screen.op==='highlight' && !!args.own && <button disabled={sending} onClick={() => {
             if(window.confirm('このストーリーをハイライトから外しますか？'))
               void action('remove_highlight_story',{id:args.id,story:post.id},()=>updateItems(items=>items.filter(item=>(item as Post).id!==post.id)));
           }}>ハイライトから外す</button>}
-          {screen.op==='story' && post.user?.id === account.user.id && <>
+          {activeStory && post.user?.id === account.user.id && <>
             <button onClick={() => show('story_viewers', '閲覧者', post.pk)}>閲覧者</button>
             <button onClick={() => show('story_likers', 'ストーリーのいいね', post.pk)}>いいね一覧</button>
             <button disabled={sending} onClick={() => {
@@ -603,7 +604,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
       const canOpenPost = screen.op === 'search' && !group && !inviting;
       const match = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
-      if (match) open({op:'post_by_shortcode', label:'Instagramの投稿', args:{code:match[1]}});
+      const story = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/[A-Za-z0-9_.]+\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
+      if (story) show('story_by_id', 'Instagramのストーリー', story[1]);
+      else if (match) open({op:'post_by_shortcode', label:'Instagramの投稿', args:{code:match[1]}});
       else if (query && query !== args.query) {
         const {tagTab, ...searchArgs} = args;
         open({ op: screen.op, label: screen.label, args: { ...searchArgs, query } });
