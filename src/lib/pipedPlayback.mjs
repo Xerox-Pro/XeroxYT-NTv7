@@ -5,7 +5,7 @@ export function normalizePiped(data,canPlay=()=>true){
  const playable=s=>canPlay(s.mimeType,s.codec);
  const audio=(data.audioStreams||[]).map(normalize).filter(s=>s&&playable(s)).sort((a,b)=>b.bitrate-a.bitrate);
  const tracks=(data.videoStreams||[]).map(normalize).filter(s=>s&&playable(s)&&(!s.videoOnly||audio.length)).sort((a,b)=>b.height-a.height||b.fps-a.fps||Number(a.videoOnly)-Number(b.videoOnly)||b.bitrate-a.bitrate);
- const hlsUrl=typeof data.hls==='string'&&data.hls.startsWith('/api/media-track?')?data.hls:safeUrl(data.hls);
+ const hlsUrl=safeUrl(data.hls);
  return {tracks,audio,...(hlsUrl?{hlsUrl}:{})};
 }
 export function choosePiped(manifest,quality=0){
@@ -13,7 +13,7 @@ export function choosePiped(manifest,quality=0){
  const v=(quality?tracks.find(s=>s.height===quality)||tracks.find(s=>s.height<quality):tracks[0])||tracks.at(-1);
  if(!v&&manifest.hlsUrl)return {url:manifest.hlsUrl,hls:true,height:0,video:null,audio:null,audioUrl:null};
  if(!v)throw Error('端末で再生可能な形式がありません。');
- return {url:v.playbackUrl||v.url,height:v.height,audioUrl:v.videoOnly?(manifest.audio[0]?.playbackUrl||manifest.audio[0]?.url):null,video:v,audio:v.videoOnly?manifest.audio[0]:null};
+ return {url:v.url,height:v.height,audioUrl:v.videoOnly?manifest.audio[0]?.url:null,video:v,audio:v.videoOnly?manifest.audio[0]:null};
 }
 export async function requestPiped(id,signal,fetcher=apiFetch){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw Error('動画IDが不正です。');

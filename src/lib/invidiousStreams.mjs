@@ -31,7 +31,7 @@ export function parseInvidiousStreams(data, origin) {
       const type = /^(video\/(?:mp4|webm)|audio\/(?:mp4|webm|mpeg))(?:;\s*codecs="([\w., -]+)")?$/.exec(format?.type || '');
       if (!url || !type) continue;
       const [, mimeType, codec] = type;
-      const track = {url: url.href, mimeType, codec, bitrate: Number(format.bitrate) || 0, playbackUrl: proxyPath(url, 'playback', mimeType), downloadUrl: proxyPath(url, 'download', mimeType)};
+      const track = {url: url.href, mimeType, codec, bitrate: Number(format.bitrate) || 0, downloadUrl: proxyPath(url, 'download', mimeType)};
       if (mimeType.startsWith('audio/')) {
         audioStreams.push(track);
       } else {
@@ -41,7 +41,7 @@ export function parseInvidiousStreams(data, origin) {
     }
   }
   const hls = mediaUrl(data.hlsUrl, origin);
-  return {videoStreams, audioStreams, hls: hls && proxyPath(hls, 'hls')};
+  return {videoStreams, audioStreams, hls: hls?.href ?? null};
 }
 
 export function rewriteHlsPlaylist(playlist, source, proxyBase = '') {
