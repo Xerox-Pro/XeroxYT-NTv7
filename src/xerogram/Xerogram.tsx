@@ -116,6 +116,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
   const [notificationUpdate, setNotificationUpdate] = useState('');
+  const [copiedLink, setCopiedLink] = useState('');
   const [storyVotes, setStoryVotes] = useState<Record<string, number>>({});
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState(false);
@@ -383,10 +384,27 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     });
   }
 
+  async function copyInstagramLink(path: string) {
+    setCopiedLink('');
+    setError('');
+    try {
+      await navigator.clipboard.writeText('https://www.instagram.com' + path);
+      setCopiedLink(path);
+    } catch {
+      setError('リンクをクリップボードにコピーできませんでした。');
+    }
+  }
+
   function postCard(post: Post) {
     const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
     const activeStory = screen.op === 'story' || screen.op === 'story_by_id';
     const isStory = activeStory || ['highlight', 'archived_stories'].includes(screen.op);
+    let link = '';
+    if (activeStory && post.user?.username && /^[A-Za-z0-9_.]{1,30}$/.test(post.user.username) && /^[1-9][0-9]{0,29}$/.test(post.pk)) {
+      link = '/stories/' + post.user.username + '/' + post.pk + '/';
+    } else if (!isStory && post.code && /^[A-Za-z0-9_-]{1,24}$/.test(post.code)) {
+      link = (post.product === 'clips' ? '/reel/' : '/p/') + post.code + '/';
+    }
     const canEditTags = !isStory && post.user?.id === account.user.id && !post.items?.length && post.product !== 'igtv';
     const changeTag = (op: 'add_post_tag' | 'remove_post_tag', params: Args) =>
       void action<{taggedPeople: Person[]}>(op, {id: post.id, ...params}, result =>
@@ -454,6 +472,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         </div>
       </details>}
       <div className="xg-actions">
+        {link && <button onClick={() => void copyInstagramLink(link)}>リンクをコピー</button>}
+        {link && copiedLink === link && <small role="status">リンクをコピーしました</small>}
         {isStory ? <>
           {activeStory && <button onClick={() => open({
             op:'share_post_targets', label:'ストーリーをDMで共有', args:{id:post.id, kind:'story'},

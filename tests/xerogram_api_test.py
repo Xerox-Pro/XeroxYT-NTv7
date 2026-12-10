@@ -495,6 +495,10 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(call.kwargs["title"], "Title")
             self.assertIs(call.kwargs["location"], location)
 
+    def test_media_only_returns_a_valid_shortcode(self):
+        self.assertEqual(x.media({"pk": "77", "code": "Some_Post-1"})["code"], "Some_Post-1")
+        self.assertIsNone(x.media({"pk": "77", "code": "../Example"})["code"])
+
     def test_reel_music_exposes_attribution_without_audio_urls(self):
         reel = {"pk": "77", "clips_music_attribution_info": {"song_name": " Song ", "artist_name": "Artist"},
                 "clips_metadata": {"music_info": {"music_asset_info": {"progressive_download_url": "https://example.com"}}}}
