@@ -68,11 +68,12 @@ function Avatar({ person }: { person?: Person }) {
     <span className="xg-avatar xg-avatar-placeholder"><UserRound size={17} /></span>;
 }
 
-function Section({ account, screen, back, open, activeThread }: { account: Account; screen: Screen; back: () => void; open: (view: Screen) => void; activeThread?: string }) {
+function Section({ account, screen, back, open, reconnect, activeThread }: { account: Account; screen: Screen; back: () => void; open: (view: Screen) => void; reconnect: (username: string) => void; activeThread?: string }) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [draft, setDraft] = useState('');
   const [filter, setFilter] = useState('');
   const [storyPeople, setStoryPeople] = useState<Person[]>([]);
@@ -112,11 +113,18 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     setPage(value);
   }
 
+  function showRequestError(error: unknown) {
+    if (!status.current.alive) return;
+    setSessionExpired(error instanceof XerogramError && error.code === 'IG_SESSION');
+    setError(describe(error));
+  }
+
   async function load(older = false, firstOpen = false) {
     if (!enabled || status.current.busy) return;
     status.current.busy = true;
     setBusy(true);
     setError('');
+    setSessionExpired(false);
     try {
       const cursor = older ? status.current.page?.cursor : undefined;
       const known = thread && !older ? Object.fromEntries(((status.current.page?.items || []) as Message[])
@@ -128,7 +136,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       install(result);
       if (cacheable) void writeCache(account, screen.op, args, result);
     } catch (error) {
-      if (status.current.alive) setError(describe(error));
+      showRequestError(error);
     } finally {
       status.current.busy = false;
       if (status.current.alive) setBusy(false);
@@ -176,12 +184,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     status.current.sending = true;
     setSending(true);
     setError('');
+    setSessionExpired(false);
     try {
       const data = await request<T>(op, { ...params, slot: account.slot });
       if (data && typeof data === 'object' && 'ok' in data && data.ok === false) throw new XerogramError('UPSTREAM');
       if (status.current.alive) done?.(data);
     } catch (error) {
-      if (status.current.alive) setError(describe(error));
+      showRequestError(error);
     } finally {
       status.current.sending = false;
       if (status.current.alive) setSending(false);
@@ -576,6 +585,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       <button onClick={() => void load()} disabled={busy || !enabled} aria-label="更新"><RefreshCw size={18}/></button>
     </header>
     {error && <p className="xg-error" role="alert">{error}</p>}
+    {error && sessionExpired && <button className="xg-shortcut" onClick={() => reconnect(account.user.username)}>
+      Instagramに再接続
+    </button>}
     {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
@@ -853,6 +865,14 @@ export default function Xerogram() {
     } finally { setBusy(false); }
   }
 
+  function connectAccount(username = '') {
+    setConnecting(true);
+    setSettings(false);
+    setVerification(false);
+    setLoginName(username);
+    setError('');
+  }
+
   function switchAccount(target: string) {
     setSlot(target); writePreference('slot', target); setStack([start]); setConnecting(false); setError('');
   }
@@ -905,7 +925,7 @@ export default function Xerogram() {
           <label>アカウント <select value={account.slot} onChange={event => switchAccount(event.target.value)}>
             {accounts.map(value => <option value={value.slot} key={value.slot}>@{value.user.username}</option>)}
           </select></label>
-          <button onClick={() => { setConnecting(true); setSettings(false); setVerification(false); setLoginName(''); setError(''); }}>アカウントを追加・再接続</button>
+          <button onClick={() => connectAccount()}>アカウントを追加・再接続</button>
           <button onClick={() => void navigator.storage?.estimate().then(data => setStorageStatus('このサイトの使用量 ' + Math.round((data.usage || 0) / (1024 * 1024)) + ' MB')).catch(() => setStorageStatus('使用量を取得できませんでした。'))}>端末の使用量を確認</button>
           <button onClick={() => {
             void clearCache(account).then(() => { scrollPositions.clear(); setStorageStatus('このアカウントのキャッシュを削除しました。'); }).catch(error => setStorageStatus(describe(error)));
@@ -923,11 +943,11 @@ export default function Xerogram() {
         <Link className="xg-guest-link" to="/xerogram/guest">ログインせず公開投稿・リールを見る</Link>
         {account && <button type="button" onClick={() => { setConnecting(false); setError(''); }}>戻る</button>}
       </form></div> : account && (dmLayout ? <div className="xg-dm-layout" data-thread={screen.op === 'thread'}>
-        <Section key={account.slot + '-inbox'} account={account} screen={stack[0]} back={back} open={open} activeThread={screen.op === 'thread' ? String(screen.args?.id) : undefined}/>
+        <Section key={account.slot + '-inbox'} account={account} screen={stack[0]} back={back} open={open} reconnect={connectAccount} activeThread={screen.op === 'thread' ? String(screen.args?.id) : undefined}/>
         {screen.op === 'thread'
-          ? <Section key={account.slot + String(screen.args?.id)} account={account} screen={screen} back={back} open={open}/>
+          ? <Section key={account.slot + String(screen.args?.id)} account={account} screen={screen} back={back} open={open} reconnect={connectAccount}/>
           : <div className="xg-dm-placeholder"><Send size={30}/><h2>メッセージ</h2><p>会話を選ぶとここに表示されます。</p></div>}
-      </div> : <Section key={account.slot + account.user.id + JSON.stringify(screen)} account={account} screen={screen} back={back} open={open}/>)}
+      </div> : <Section key={account.slot + account.user.id + JSON.stringify(screen)} account={account} screen={screen} back={back} open={open} reconnect={connectAccount}/>)}
     </main>
   </div>;
 }
