@@ -741,6 +741,24 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(result["video"], cdn + "video.mp4")
         self.assertIsNone(result["audio"])
 
+    def test_profile_notification_settings_use_the_selected_method(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        cl.enable_posts_notifications.return_value = True
+        cl.disable_reels_notifications.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("profile_notifications", slot="a", id="22", kind="posts",
+                                       enabled=True).json, {"ok": True})
+            self.assertEqual(self.post("profile_notifications", slot="a", id="22", kind="reels",
+                                       enabled=False).json, {"ok": True})
+            self.assertEqual(self.post("profile_notifications", slot="a", id="22", kind="posts",
+                                       enabled="false").status_code, 400)
+            self.assertEqual(self.post("profile_notifications", slot="a", id="11", kind="posts",
+                                       enabled=True).status_code, 400)
+        cl.enable_posts_notifications.assert_called_once_with("22")
+        cl.disable_reels_notifications.assert_called_once_with("22")
+
     def test_related_profiles_use_suggestions_for_the_requested_profile(self):
         self.cookie()
         cl = Mock(spec=x.Client)

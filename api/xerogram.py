@@ -548,6 +548,20 @@ def dispatch(cl, op, body):
         getter = cl.user_followers_v1_chunk if op == "followers" else cl.user_following_v1_chunk
         items, next_id = getter(ident(body), max_amount=30, max_id=cursor)
         return page([person(item) for item in items], next_id)
+    if op == "profile_notifications":
+        user_id = field(body, "id", 100, r"[1-9][0-9]*")
+        kind = field(body, "kind", 7, r"posts|videos|reels|stories")
+        enabled = body.get("enabled")
+        if type(enabled) is not bool or user_id == str(cl.user_id):
+            raise Failure("INPUT", 400)
+        methods = {
+            "posts": (cl.enable_posts_notifications, cl.disable_posts_notifications),
+            "videos": (cl.enable_videos_notifications, cl.disable_videos_notifications),
+            "reels": (cl.enable_reels_notifications, cl.disable_reels_notifications),
+            "stories": (cl.enable_stories_notifications, cl.disable_stories_notifications),
+        }
+        enable, disable = methods[kind]
+        return {"ok": bool((enable if enabled else disable)(user_id))}
     if op == "remove_follower":
         follower = field(body, "id", 100, r"[1-9][0-9]*")
         if follower == str(cl.user_id):

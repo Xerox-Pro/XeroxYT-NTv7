@@ -100,6 +100,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   }, [screen.op, account.slot]);
   const [reply, setReply] = useState<Message | null>(null);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [notificationUpdate, setNotificationUpdate] = useState('');
   const [storyVotes, setStoryVotes] = useState<Record<string, number>>({});
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState(false);
@@ -932,6 +933,29 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
               void action(next?'close_add':'close_remove',{id:page.user.id},()=>updateProfileFields({closeFriend:next}));
             }}>{page.user.closeFriend?'親しい友達から削除':'親しい友達に追加'}</button>}
             {page.user.follows && <>
+              <details className="xg-profile-notifications">
+                <summary>このアカウントの通知</summary>
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  const values = new FormData(event.currentTarget);
+                  const kind = String(values.get('kind'));
+                  const enabled = values.get('enabled') === 'on';
+                  setNotificationUpdate('');
+                  void action('profile_notifications', {id:page.user.id, kind, enabled}, () => {
+                    setNotificationUpdate(enabled ? '通知をオンにしました。' : '通知をオフにしました。');
+                  });
+                }}>
+                  <span><label htmlFor="xg-notification-kind">通知の種類</label> <select id="xg-notification-kind" name="kind">
+                    <option value="posts">投稿</option><option value="stories">ストーリー</option>
+                    <option value="reels">リール</option><option value="videos">動画</option>
+                  </select></span>
+                  <span><label htmlFor="xg-notification-enabled">変更内容</label> <select id="xg-notification-enabled" name="enabled" defaultValue="" required>
+                    <option value="" disabled>選択</option><option value="on">オン</option><option value="off">オフ</option>
+                  </select></span>
+                  <button type="submit" disabled={sending}>保存</button>
+                </form>
+                {notificationUpdate && <p role="status">{notificationUpdate}</p>}
+              </details>
               {typeof page.user.postsMuted==='boolean' && <button disabled={sending} aria-pressed={page.user.postsMuted} onClick={() => {
                 const next=!page.user.postsMuted;
                 void action(next?'mute_posts':'unmute_posts',{id:page.user.id},()=>updateProfileFields({postsMuted:next}));
