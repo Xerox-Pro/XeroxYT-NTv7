@@ -81,9 +81,9 @@ def received_message():
 def thread_data():
     return {"thread_id": "44", "thread_v2_id": "44", "thread_title": "Fixture conversation",
             "items": [received_message()], "users": [{"pk": "22", "username": "sample_contact"}],
-            "last_activity_at": 1720000000000000, "admin_user_ids": [], "muted": False, "named": True,
+            "last_activity_at": 1720000000000000, "admin_user_ids": ["22"], "muted": False, "named": True,
             "canonical": True, "pending": False, "archived": False, "thread_type": "private",
-            "folder": 0, "vc_muted": False, "is_group": False, "mentions_muted": False,
+            "folder": 0, "vc_muted": False, "is_group": True, "mentions_muted": False,
             "approval_required_for_new_members": False, "input_mode": 0, "read_state": 1}
 
 def inbox(client, thread_message_limit, cursor):

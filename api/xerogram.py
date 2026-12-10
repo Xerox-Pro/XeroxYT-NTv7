@@ -738,6 +738,7 @@ def dispatch(cl, op, body):
         return {**page(changed, raw.get("oldest_cursor")), "order": [row["id"] for row in messages],
                 "title": thread.thread_title, "group": thread.is_group, "messagesMuted": thread.muted, "callsMuted": thread.vc_muted,
                 "users": [person(item) for item in thread.users],
+                "admins": [str(user_id) for user_id in thread.admin_user_ids],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
     if op == "move_request_to_hidden":
         thread_id = int(field(body, "id", 100, r"[0-9]+"))

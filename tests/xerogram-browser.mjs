@@ -119,6 +119,12 @@ try {
   await page.getByRole('button', { name: 'DM', exact: true }).first().click();
   await page.getByRole('button', { name: /Fixture conversation/ }).click();
   await page.getByText('Fixture incoming message', { exact: true }).waitFor();
+  const conversationSettings = page.getByText('会話の設定', { exact: true });
+  await conversationSettings.click();
+  await page.getByText('参加者', { exact: true }).click();
+  await page.getByRole('button', { name: '@sample_contact', exact: true }).waitFor();
+  await page.getByText('管理者', { exact: true }).waitFor();
+  await conversationSettings.click();
   await page.getByRole('button', { name: '返信', exact: true }).click();
   await page.getByPlaceholder('メッセージを入力', { exact: true }).fill('Fixture reply');
   const sent = page.waitForResponse(response =>

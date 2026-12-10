@@ -833,6 +833,15 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           if(window.confirm('受信箱からこの会話を非表示にしますか？'))void action('hide_thread', {id:args.id}, back);
         }}>非表示</button>
       </div>
+      {page?.group && !!page.users?.length && <details className="xg-thread-members">
+        <summary>参加者</summary>
+        <ul>{page.users.map(member => <li key={member.id}>
+          <button className="xg-person" onClick={() => profile(member)}>
+            <Avatar person={member}/><span>@{member.username}</span>
+          </button>
+          {page.admins?.includes(member.id) && <small>管理者</small>}
+        </li>)}</ul>
+      </details>}
     </details>}
     <div ref={scroll} className={'xg-scroll' + (screen.op === 'reels' ? ' xg-reels' : '')}>
       {screen.op === 'feed' && storyPeople.length > 0 && <div className="xg-story-strip" aria-label="ストーリー">
