@@ -51,6 +51,7 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-post.xg-reel{scroll-snap-align:start}
 .xg-post .xg-music{display:flex;align-items:center;gap:.4rem;color:var(--xg-muted);font-size:.85rem}
 .xg-music svg{flex-shrink:0}
+.xg-music button{text-align:start;text-decoration:underline;text-underline-offset:.2em;min-height:36px}
 .xg-person{display:flex;align-items:center;gap:.55rem;text-align:left;min-height:40px;padding:.15rem .3rem}
 .xg-follower-row{display:flex;align-items:center;gap:.5rem}
 .xg-follower-row .xg-row{flex:1;min-inline-size:0;overflow-wrap:anywhere}

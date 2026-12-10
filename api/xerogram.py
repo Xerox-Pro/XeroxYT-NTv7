@@ -324,6 +324,12 @@ def media(item):
         music = {"title": title.strip(), "artist": artist.strip() if isinstance(artist, str) else "", "original": original}
     elif original:
         music = {"original": True}
+    if music is not None:
+        sound = metadata.get("original_sound_info")
+        original_id = sound.get("audio_asset_id") if isinstance(sound, dict) else None
+        track_id = asset.get("audio_asset_id") or original_id or asset.get("audio_cluster_id") or attribution.get("audio_id")
+        if re.fullmatch(r"[1-9][0-9]{0,29}", str(track_id)):
+            music["id"] = str(track_id)
     code = item.get("code")
     if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,24}", code):
         code = None
@@ -571,6 +577,12 @@ def dispatch(cl, op, body):
         data = cl.private_request("clips/discover/", data=" ", params={"max_id": cursor} if cursor else {})
         return page(feed_media(data.get("items") or data.get("items_with_ads") or []),
                     (data.get("paging_info") or {}).get("max_id"))
+    if op == "reel_audio":
+        track_id = field(body, "id", 30, r"[1-9][0-9]*")
+        result = cl.track_stream_info_by_id(track_id, max_id=cursor)
+        paging = result.get("paging_info") or {}
+        next_id = paging.get("max_id") or result.get("next_max_id")
+        return page(feed_media(result.get("items") or result.get("clips") or []), next_id)
     if op == "search":
         query = field(body, "query", 100)
         if query.startswith("#"):

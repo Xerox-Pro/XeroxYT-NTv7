@@ -500,6 +500,20 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(x.media({"pk": "77", "code": "Some_Post-1"})["code"], "Some_Post-1")
         self.assertIsNone(x.media({"pk": "77", "code": "../Example"})["code"])
 
+    def test_reel_audio_returns_media_and_forwards_the_cursor(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.track_stream_info_by_id.return_value = {"items": [{"media": {
+            "pk": "77", "id": "77_11", "code": "Example", "media_type": 2, "taken_at": 1720000000,
+            "user": {"pk": "11", "username": "sample"},
+        }}], "paging_info": {"max_id": "later"}}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("reel_audio", slot="a", id="123", cursor="earlier")
+            self.assertEqual(response.json["items"][0]["id"], "77_11")
+            self.assertEqual(response.json["cursor"], "later")
+            self.assertEqual(self.post("reel_audio", slot="a", id="../123").status_code, 400)
+        cl.track_stream_info_by_id.assert_called_once_with("123", max_id="earlier")
+
     def test_reel_music_exposes_attribution_without_audio_urls(self):
         reel = {"pk": "77", "clips_music_attribution_info": {"song_name": " Song ", "artist_name": "Artist"},
                 "clips_metadata": {"music_info": {"music_asset_info": {"progressive_download_url": "https://example.com"}}}}

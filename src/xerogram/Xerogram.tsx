@@ -449,6 +449,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     } else if (!isStory && post.code && /^[A-Za-z0-9_-]{1,24}$/.test(post.code)) {
       link = (post.product === 'clips' ? '/reel/' : '/p/') + post.code + '/';
     }
+    const musicId = post.music?.id;
+    const musicTitle = post.music?.title || 'オリジナル音源';
+    const musicLabel = musicTitle + (post.music?.artist ? ' · ' + post.music.artist : '');
     const canEditTags = !isStory && post.user?.id === account.user.id && !post.items?.length && post.product !== 'igtv';
     const changeTag = (op: 'add_post_tag' | 'remove_post_tag', params: Args) =>
       void action<{taggedPeople: Person[]}>(op, {id: post.id, ...params}, result =>
@@ -463,7 +466,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}
       {post.music && <p className="xg-music">
         <Music2 size={15} aria-hidden="true"/>
-        <span>{post.music.title || 'オリジナル音源'}{post.music.artist && ' · ' + post.music.artist}</span>
+        {musicId ? <button type="button" onClick={() => show('reel_audio', musicTitle, musicId)}>{musicLabel}</button>
+          : <span>{musicLabel}</span>}
       </p>}
       {post.caption && <p>{post.caption}</p>}
       {isStory && !!post.storyLinks?.length && <ul className="xg-profile-links">
@@ -825,7 +829,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           }}>削除</button>
       </div>;
     });
-    if (screen.op === 'profile' || (screen.op === 'search' && String(args.query).startsWith('#'))) return gallery(rows as Post[]);
+    if (screen.op === 'reel_audio' || screen.op === 'profile' || (screen.op === 'search' && String(args.query).startsWith('#'))) return gallery(rows as Post[]);
     if (screen.op === 'archived_stories') {
       const days = new Map<string, Post[]>();
       const format = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'long' });
