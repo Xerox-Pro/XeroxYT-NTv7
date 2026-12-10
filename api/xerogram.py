@@ -659,8 +659,15 @@ def dispatch(cl, op, body):
         return page([media(row) for row in cl.archive_stories_v1(amount=24)])
     if op == "story_by_id":
         story_id = field(body, "id", 30, r"[0-9]+")
-        story = cl.story_info_v1(story_id)
+        username = field(body, "username", 30, r"[A-Za-z0-9_.]+")
+        try:
+            owner = cl.user_info_by_username_v1(username)
+            story = cl.story_info_v1(f"{story_id}_{owner.pk}")
+        except (ig.StoryNotFound, ig.UserNotFound, ig.ClientNotFoundError):
+            raise Failure("STORY_UNAVAILABLE", 404) from None
         expires = story.taken_at + timedelta(hours=24)
+        if expires.timestamp() <= time.time():
+            raise Failure("STORY_UNAVAILABLE", 404)
         return page([{**media(story), "expires": expires.isoformat()}])
     if op == "story":
         return page([{**media(row), "expires": (row.taken_at + timedelta(hours=24)).isoformat()}

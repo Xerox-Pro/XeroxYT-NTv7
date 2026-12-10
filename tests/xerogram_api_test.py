@@ -5,7 +5,7 @@ from io import BytesIO
 from PIL import Image
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, PropertyMock, patch
 
@@ -339,16 +339,33 @@ class XerogramTest(unittest.TestCase):
     def test_story_permalink_resolves_only_numeric_story_identifiers(self):
         self.cookie()
         cl = Mock(spec=x.Client)
-        now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        now = datetime.now(timezone.utc)
+        cl.user_info_by_username_v1.return_value = SimpleNamespace(pk="11")
         cl.story_info_v1.return_value = Mock(taken_at=now, **{
             "model_dump.return_value": {"pk": "77", "id": "77_11"},
         })
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
-            response = self.post("story_by_id", slot="a", id="77")
+            response = self.post("story_by_id", slot="a", id="77", username="sample")
             self.assertEqual(response.json["items"][0]["id"], "77_11")
-            self.assertEqual(response.json["items"][0]["expires"], "2026-12-11T12:00:00+00:00")
-            self.assertEqual(self.post("story_by_id", slot="a", id="77_11").status_code, 400)
-        cl.story_info_v1.assert_called_once_with("77")
+            self.assertEqual(response.json["items"][0]["expires"], (now + timedelta(hours=24)).isoformat())
+            self.assertEqual(self.post("story_by_id", slot="a", id="77_11", username="sample").status_code, 400)
+            self.assertEqual(self.post("story_by_id", slot="a", id="77", username="https://sample").status_code, 400)
+        cl.user_info_by_username_v1.assert_called_once_with("sample")
+        cl.story_info_v1.assert_called_once_with("77_11")
+
+    def test_story_permalink_reports_expired_and_missing_stories(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_info_by_username_v1.return_value = SimpleNamespace(pk="11")
+        cl.story_info_v1.side_effect = [
+            SimpleNamespace(taken_at=datetime.now(timezone.utc) - timedelta(days=2)),
+            x.ig.StoryNotFound(story_pk="77"),
+        ]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            for _ in range(2):
+                response = self.post("story_by_id", slot="a", id="77", username="sample")
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.json, {"error": "STORY_UNAVAILABLE"})
 
     def test_post_shortcode_resolves_without_accepting_a_url(self):
         self.cookie()

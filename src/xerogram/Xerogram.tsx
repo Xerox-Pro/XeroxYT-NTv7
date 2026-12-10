@@ -19,8 +19,8 @@ function describe(error: unknown) { return error instanceof Error ? error.messag
 function instagramMediaScreen(url: string): Screen | undefined {
   const post = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
   if (post) return { op: 'post_by_shortcode', label: 'Instagramの投稿', args: { code: post[1] } };
-  const story = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/[A-Za-z0-9_.]+\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
-  if (story) return { op: 'story_by_id', label: 'Instagramのストーリー', args: { id: story[1] } };
+  const story = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/([A-Za-z0-9_.]{1,30})\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
+  if (story) return { op: 'story_by_id', label: 'Instagramのストーリー', args: { username: story[1], id: story[2] } };
 }
 
 function Media({ asset, auto = false, label = 'メディア', onRefresh }: { asset: Asset; auto?: boolean; label?: string; onRefresh?: () => void }) {
