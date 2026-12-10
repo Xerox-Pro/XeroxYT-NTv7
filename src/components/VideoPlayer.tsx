@@ -1,4 +1,5 @@
 import { GlassControl } from './GlassControl';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { GlassTabs } from './liquid-glass/glass-tabs';
 import CompactError from './CompactError';
 import {useDeviceProfile} from '../lib/deviceProfile';
@@ -24,7 +25,7 @@ import {
   ChevronDown, ChevronUp, MessageSquare, Send, Plus,
   ListMusic, Radio, Users, DollarSign, Sparkles, History, Smile, RotateCw, X, Bell,
   Captions, Play, Pause, RotateCcw, Volume2, VolumeX, Maximize2, Minimize2, Gauge, SkipForward, FastForward, Keyboard,
-  AlertTriangle, PictureInPicture2
+  AlertTriangle, PictureInPicture2, MonitorPlay, Check
 } from 'lucide-react';
 import Avatar from './Avatar';
 import LiveChat from './LiveChat';
@@ -1320,14 +1321,6 @@ export default function VideoPlayer({
             )}
           </AnimatePresence>
         </div>
-        <div className="flex flex-wrap items-center gap-2 py-2" role="group" aria-label="プレイヤー変更">
-          <span className="text-sm">プレイヤー変更</span>
-          <GlassControl type="button" className="playback-toggle" aria-pressed={!streaming} onClick={()=>choosePlayer('embed')}>埋め込み</GlassControl>
-          <GlassControl type="button" className="playback-toggle" aria-pressed={streaming} onClick={()=>choosePlayer('stream')}>ストリーミング</GlassControl>
-          {streaming&&manifest?.id===videoId&&manifest.data.hlsUrl&&manifest.data.tracks.length>0&&(
-            <GlassControl type="button" className="playback-toggle" aria-pressed={preferHls} onClick={()=>{saveCurrentSample();setStreamError('');setPreferHls(value=>!value);}}>HLS</GlassControl>
-          )}
-        </div>
 
         <div className="mt-4 flex flex-col">
           {youtubeActionError&&<p role="status" className="mb-3 rounded-lg bg-gray-100 p-3 text-xs">{youtubeActionError}</p>}
@@ -1431,12 +1424,59 @@ export default function VideoPlayer({
                   aria-label="低く評価" aria-pressed={isDisliked}
                   disabled={youtubeActionBusy}
 
-                  className={`px-3 py-1.5 text-xs rounded-r-full transition-colors duration-150 ${
+                  className={`px-3 py-1.5 text-xs transition-colors duration-150 ${
                     isDisliked ? 'text-blue-600 bg-blue-50' : 'text-gray-800 hover:bg-gray-200'
                   }`}
                 >
                   <ThumbsDown size={15} className={`${isDisliked ? 'fill-blue-600 text-blue-600 animate-yt-pop' : ''}`} />
                 </GlassControl>
+                <div className="w-px h-4 bg-gray-300" aria-hidden="true" />
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <GlassControl
+                      type="button"
+                      aria-label="プレイヤー変更"
+                      className="flex items-center gap-1.5 rounded-r-full px-3 py-1.5 text-xs font-semibold text-gray-800 transition-colors hover:bg-gray-200"
+                    >
+                      <MonitorPlay size={15} aria-hidden="true" />
+                      <span>プレイヤー変更</span>
+                      <ChevronDown size={12} aria-hidden="true" />
+                    </GlassControl>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={6}
+                      className="z-[90] min-w-44 rounded-2xl border border-gray-200 bg-white p-1.5 text-sm text-gray-800 shadow-lg
+                        dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100
+                        [&_[role=menuitem]]:flex [&_[role=menuitem]]:cursor-pointer [&_[role=menuitem]]:items-center
+                        [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:rounded-xl [&_[role=menuitem]]:px-3
+                        [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:outline-none [&_[data-highlighted]]:bg-current/10"
+                    >
+                      <DropdownMenu.Item onSelect={()=>choosePlayer('embed')}>
+                        埋め込み
+                        {!streaming&&<Check size={14} className="ml-auto" aria-label="選択中" />}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item onSelect={()=>{
+                        if(preferHls){setStreamError('');setPreferHls(false);}
+                        choosePlayer('stream');
+                      }}>
+                        ストリーミング
+                        {streaming&&!streamSource?.hls&&<Check size={14} className="ml-auto" aria-label="選択中" />}
+                      </DropdownMenu.Item>
+                      {streaming&&availableManifest?.hlsUrl&&availableManifest.tracks.length>0&&(
+                        <DropdownMenu.Item onSelect={()=>{
+                          saveCurrentSample();
+                          setStreamError('');
+                          setPreferHls(true);
+                        }}>
+                          HLS
+                          {streamSource?.hls&&<Check size={14} className="ml-auto" aria-label="選択中" />}
+                        </DropdownMenu.Item>
+                      )}
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
               </div>
 
               {onRequestPip&&<GlassControl type="button" aria-label="画面内PiPで再生" title="動画を小窓にしてサイト内を閲覧" onClick={onRequestPip} className="p-2 rounded-full bg-gray-100 hover:bg-gray-200"><PictureInPicture2 size={19}/></GlassControl>}
