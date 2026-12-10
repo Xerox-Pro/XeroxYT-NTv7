@@ -446,6 +446,16 @@ def upload_usertag(cl, body):
     return {"usertags": [Usertag(user=as_dict(user), x=0.5, y=0.5)]}
 
 
+def scheduled_post_options(body):
+    value = field(body, "scheduleAt", 11, r"[1-9][0-9]*", optional=True)
+    if not value:
+        return {}
+    timestamp = int(value)
+    if timestamp <= time.time():
+        raise Failure("SCHEDULE_INPUT", 400)
+    return {"schedule_at": timestamp}
+
+
 def write_photo(path, photo):
     if not isinstance(photo, str) or len(photo) > 4_000_000:
         raise Failure("INPUT", 400)
@@ -485,9 +495,10 @@ def upload_photo(cl, op, body):
             if resize_mode:
                 options["resize_mode"] = resize_mode
             return media(cl.photo_upload_to_story(paths[0], caption=caption, **options))
-        options = {**upload_location(cl, body), **upload_usertag(cl, body)}
+        schedule = scheduled_post_options(body)
+        options = {**upload_location(cl, body), **upload_usertag(cl, body), **schedule}
         result = cl.photo_upload(paths[0], caption, **options) if len(paths) == 1 else cl.album_upload(paths, caption, **options)
-        return media(result)
+        return {"scheduled": True} if schedule else media(result)
 
 
 def write_video(path, encoded, cover=None, fields=None):
@@ -521,11 +532,13 @@ def upload_video(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
                   "upload_story_video": cl.video_upload_to_story}[op]
+        schedule = scheduled_post_options(body) if op == "upload_video" else {}
         if op == "upload_story_video":
             options = story_upload_options(cl, body)
         else:
-            options = {**upload_location(cl, body), **upload_usertag(cl, body)}
-        return media(method(path, caption, thumbnail=cover, **options))
+            options = {**upload_location(cl, body), **upload_usertag(cl, body), **schedule}
+        result = method(path, caption, thumbnail=cover, **options)
+        return {"scheduled": True} if schedule else media(result)
 
 
 def upload_album(cl, body):
@@ -546,8 +559,10 @@ def upload_album(cl, body):
                 write_video(path, field(item, "data", 3_600_000), path.with_suffix(".cover.jpg"), item)
             paths.append(path)
         caption = field(body, "text", 2200, optional=True)
-        options = {**upload_location(cl, body), **upload_usertag(cl, body)}
-        return media(cl.album_upload(paths, caption, **options))
+        schedule = scheduled_post_options(body)
+        options = {**upload_location(cl, body), **upload_usertag(cl, body), **schedule}
+        result = cl.album_upload(paths, caption, **options)
+        return {"scheduled": True} if schedule else media(result)
 
 
 def dispatch(cl, op, body):

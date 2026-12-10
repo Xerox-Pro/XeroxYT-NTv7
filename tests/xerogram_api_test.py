@@ -355,6 +355,21 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(cl.photo_upload_to_story.call_args.kwargs["resize_mode"], "fit")
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_scheduled_photo_passes_a_future_timestamp_and_reports_scheduled(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        buffer = BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buffer, "PNG")
+        photos = [base64.b64encode(buffer.getvalue()).decode()]
+        future = int(x.time.time()) + 3600
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("upload_post", slot="a", photos=photos, scheduleAt=str(future))
+            self.assertEqual(response.json, {"scheduled": True})
+            old = self.post("upload_post", slot="a", photos=photos, scheduleAt=str(future - 7200))
+            self.assertEqual(old.json, {"error": "SCHEDULE_INPUT"})
+        cl.photo_upload.assert_called_once()
+        self.assertEqual(cl.photo_upload.call_args.kwargs["schedule_at"], future)
+
     def test_story_reshare_resolves_and_exposes_the_original_post(self):
         cl = Mock(spec=x.Client)
         cl.media_pk_from_code.return_value = 77
