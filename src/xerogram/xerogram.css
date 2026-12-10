@@ -282,7 +282,13 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-dm-layout { grid-template-columns: minmax(230px, 33%) minmax(0, 1fr); }
 .xg-dm-layout .xg-section { border-radius: 0; border: 0; box-shadow: none; }
 .xg-dm-layout .xg-section[data-view=inbox] { border-right: 1px solid var(--xg-line); }
-.xg-compose { background: var(--xg-panel); }
+.xg-compose {
+  flex-shrink: 0;
+  max-block-size: min(60%, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--xg-panel);
+}
 .xg-panel { border-radius: 1.3rem; padding: clamp(1rem, 4vw, 1.75rem); box-shadow: var(--xg-shadow); }
 .xg-connect {
   display: grid;
