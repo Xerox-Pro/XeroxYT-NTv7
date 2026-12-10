@@ -49,6 +49,8 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-text-row,.xg-profile-card{contain-intrinsic-block-size:auto 90px}
 .xg-post p,.xg-message p,.xg-text-row p,.xg-profile-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.45rem .25rem}
 .xg-post.xg-reel{scroll-snap-align:start}
+.xg-post .xg-music{display:flex;align-items:center;gap:.4rem;color:var(--xg-muted);font-size:.85rem}
+.xg-music svg{flex-shrink:0}
 .xg-person{display:flex;align-items:center;gap:.55rem;text-align:left;min-height:40px;padding:.15rem .3rem}
 .xg-follower-row{display:flex;align-items:center;gap:.5rem}
 .xg-follower-row .xg-row{flex:1;min-inline-size:0;overflow-wrap:anywhere}

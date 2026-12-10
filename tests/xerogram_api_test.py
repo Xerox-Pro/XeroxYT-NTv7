@@ -495,6 +495,16 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(call.kwargs["title"], "Title")
             self.assertIs(call.kwargs["location"], location)
 
+    def test_reel_music_exposes_attribution_without_audio_urls(self):
+        reel = {"pk": "77", "clips_music_attribution_info": {"song_name": " Song ", "artist_name": "Artist"},
+                "clips_metadata": {"music_info": {"music_asset_info": {"progressive_download_url": "https://example.com"}}}}
+        self.assertEqual(x.media(reel)["music"], {"title": "Song", "artist": "Artist", "original": False})
+        reel["clips_music_attribution_info"] = {}
+        reel["clips_metadata"]["music_info"]["music_asset_info"].update(title="Track", display_artist="Second")
+        self.assertEqual(x.media(reel)["music"], {"title": "Track", "artist": "Second", "original": False})
+        reel["clips_metadata"] = {"audio_type": "original_sounds"}
+        self.assertEqual(x.media(reel)["music"], {"original": True})
+
     def test_media_deduplicates_account_tags_across_carousel_images(self):
         first = {"user": {"pk": "22", "username": "first"}}
         second = {"user": {"pk": "33", "username": "second"}}

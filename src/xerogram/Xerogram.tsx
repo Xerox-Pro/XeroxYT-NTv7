@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, MapPin } from 'lucide-react';
+import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, Music2, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, MapPin } from 'lucide-react';
 import AppPicker, { AppIcon } from './AppPicker';
 import { clearCache, forgetPage, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
 import type { Account, Args, Asset, Message, Page, Person, Place, Post, TextRow, Thread } from './data';
@@ -400,6 +400,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {post.place && <button className="xg-post-place" onClick={() => {
         if (post.place) show('place', post.place.title, post.place.id);
       }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}
+      {post.music && <p className="xg-music">
+        <Music2 size={15} aria-hidden="true"/>
+        <span>{post.music.title || 'オリジナル音源'}{post.music.artist && ' · ' + post.music.artist}</span>
+      </p>}
       {post.caption && <p>{post.caption}</p>}
       {isStory && !!post.storyLinks?.length && <ul className="xg-profile-links">
         {post.storyLinks.map(url => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}

@@ -303,7 +303,21 @@ def media(item):
         str(post["media_pk"]) for post in item.get("medias") or []
         if isinstance(post, dict) and re.fullmatch(r"[1-9][0-9]{0,29}", str(post.get("media_pk")))
     ))
-    return {"place": place, "taggedPeople": list(tagged_people.values()), "storyLinks": sorted(links),
+    attribution = item.get("clips_music_attribution_info") or {}
+    metadata = item.get("clips_metadata") or {}
+    music_info = metadata.get("music_info")
+    asset = music_info.get("music_asset_info") if isinstance(music_info, dict) else None
+    if not isinstance(asset, dict):
+        asset = {}
+    title = attribution.get("song_name") or asset.get("title")
+    artist = attribution.get("artist_name") or asset.get("display_artist")
+    original = attribution.get("uses_original_audio") is True or metadata.get("audio_type") == "original_sounds"
+    music = None
+    if isinstance(title, str) and title.strip():
+        music = {"title": title.strip(), "artist": artist.strip() if isinstance(artist, str) else "", "original": original}
+    elif original:
+        music = {"original": True}
+    return {"place": place, "music": music, "taggedPeople": list(tagged_people.values()), "storyLinks": sorted(links),
             "storyHashtags": sorted(hashtags), "storyPolls": polls, "storySharedPosts": shared_posts, "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
             "caption": item.get("caption_text"), "user": person(item["user"]) if item.get("user") else None,
             "image": media_url(item.get("thumbnail_url")), "video": media_url(item.get("video_url")),
