@@ -32,11 +32,16 @@ def login(client, username, password, verification_code):
         if verification_code != "123456":
             raise service.ig.TwoFactorRequired("Fixture verification")
     else:
-        assert username == "sample" and not verification_code
-    client.authorization_data = {"ds_user_id": "33"}
+        assert username in ("sample", "other") and not verification_code
+    client.authorization_data = {"ds_user_id": "99" if username == "other" else "33"}
     return True
 
 def feed(client, reason, max_id):
+    if client.user_id == 99:
+        return {"feed_items": [{"media": {
+            "id": "79_99", "pk": "79", "code": "other", "taken_at": 1720000000, "media_type": 1,
+            "user": {"pk": "99", "username": "other"}, "caption": {"text": "Other account fixture item"},
+        }}]}
     assert client.user_id == 33
     return {"feed_items": [{"media": {
         "id": "77_33", "pk": "77", "code": "sample", "taken_at": 1720000000, "media_type": 1,
@@ -51,7 +56,7 @@ def upload_photo(client, path, caption):
     return {"id": "78_33", "pk": "78", "caption_text": caption, "user": {"pk": "33", "username": "sample_2fa"}}
 
 def stories(client):
-    assert client.user_id == 33
+    assert client.user_id in (33, 99)
     return {"tray": []}
 
 def profile(client, user_id):

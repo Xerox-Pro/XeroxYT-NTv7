@@ -1103,7 +1103,13 @@ export default function Xerogram() {
   }
 
   function switchAccount(target: string) {
-    setSlot(target); writePreference('slot', target); setStack([start]); setConnecting(false); setError('');
+    setSlot(target);
+    writePreference('slot', target);
+    setStack([start]);
+    setConnecting(false);
+    setSettings(false);
+    setStorageStatus('');
+    setError('');
   }
 
   async function logout() {

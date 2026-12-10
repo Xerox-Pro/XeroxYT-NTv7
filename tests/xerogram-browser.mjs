@@ -182,7 +182,34 @@ try {
   })]);
   await post.waitFor();
   assert.ok(await cookie());
-  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state and service worker updates.');
+  const settingsButton = page.getByRole('button', { name: '設定', exact: true }).first();
+  await settingsButton.click();
+  await page.getByRole('button', { name: 'アカウントを追加・再接続', exact: true }).click();
+  await username.fill('other');
+  await password.fill('fixture-only');
+  await page.getByRole('button', { name: '接続', exact: true }).click();
+  const otherPost = page.getByText('Other account fixture item', { exact: true });
+  await otherPost.waitFor();
+  assert.equal(await post.count(), 0);
+  const otherCookie = async () => (await context.cookies(endpoint))
+    .find(item => item.name === '__Secure-xerogram-b');
+  assert.ok(await otherCookie());
+
+  await settingsButton.click();
+  await page.getByLabel(/アカウント/).selectOption('a');
+  await post.waitFor();
+  assert.equal(await otherPost.count(), 0);
+
+  await settingsButton.click();
+  await page.getByLabel(/アカウント/).selectOption('b');
+  await otherPost.waitFor();
+  await settingsButton.click();
+  await page.getByRole('button', { name: 'Instagramからログアウト', exact: true }).click();
+  await post.waitFor();
+  assert.ok(await cookie());
+  assert.equal(await otherCookie(), undefined);
+  assert.equal(await otherPost.count(), 0);
+  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state, service worker updates and multi-account isolation.');
 } finally {
   try {
     await browser?.close();
