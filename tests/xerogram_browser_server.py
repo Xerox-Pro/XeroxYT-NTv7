@@ -2,6 +2,7 @@
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -54,6 +55,17 @@ def upload_photo(client, path, caption):
     with Image.open(path) as image:
         assert image.format == "JPEG" and image.mode == "RGB" and image.size == (3, 2)
     return {"id": "78_33", "pk": "78", "caption_text": caption, "user": {"pk": "33", "username": "sample_2fa"}}
+
+def upload_album(client, paths, caption, schedule_at):
+    assert client.user_id == 33 and caption == "Scheduled mixed album"
+    assert [path.suffix for path in paths] == [".jpg", ".mp4"]
+    assert 3400 < schedule_at - time.time() < 3800
+    with Image.open(paths[0]) as photo, Image.open(paths[1].with_suffix(".cover.jpg")) as cover:
+        assert photo.format == cover.format == "JPEG"
+    video = service.read_video_metadata(paths[1])
+    assert (video.width, video.height) == (64, 48)
+    # Scheduled media need not return the same fields as an already published post.
+    return {"id": "80_33"}
 
 def stories(client):
     assert client.user_id in (33, 99)
@@ -148,6 +160,7 @@ with patch.object(service.requests, "get", side_effect=site_session), \
      patch.object(service.XerogramClient, "news_inbox_v1", news_inbox), \
      patch.object(service.XerogramClient, "get_reels_tray_feed", stories), \
      patch.object(service.XerogramClient, "photo_upload", upload_photo), \
+     patch.object(service.XerogramClient, "album_upload", upload_album), \
      patch.object(service.XerogramClient, "direct_threads_chunk", inbox), \
      patch.object(service.XerogramClient, "private_request", direct_request), \
      patch.object(service.XerogramClient, "direct_message_seen", mark_seen), \

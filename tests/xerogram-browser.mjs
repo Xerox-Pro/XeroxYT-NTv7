@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -35,7 +35,7 @@ try {
     executablePath: process.env.XEROGRAM_BROWSER_EXECUTABLE,
     args: ['--ignore-certificate-errors'],
   });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ timezoneId: 'Asia/Tokyo' });
   const bootstrap = await context.newPage();
   await context.addCookies([{
     name: '__Host-xy_session',
@@ -124,11 +124,13 @@ try {
   assert.ok(await cookie());
   assert.equal(await pendingCookie(), undefined);
   await page.getByRole('button', { name: '投稿を作成', exact: true }).click();
-  await page.getByLabel('写真または動画を選択', { exact: true }).setInputFiles({
+  const fixturePhoto = {
     name: 'fixture.png',
     mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qTjxnwEKmGAMEA0AOUwCf0rN9a4AAAAASUVORK5CYII=', 'base64'),
-  });
+  };
+  const mediaPicker = page.getByLabel('写真または動画を選択', { exact: true });
+  await mediaPicker.setInputFiles(fixturePhoto);
   await page.getByLabel('キャプション', { exact: true }).fill('Integration test photo');
   const upload = page.waitForResponse(response =>
     response.url() === endpoint && response.request().postDataJSON()?.op === 'upload_post');
@@ -138,6 +140,28 @@ try {
   assert.equal(uploadResponse.status(), 200);
   assert.equal((await uploadResponse.json()).id, '78_33');
   await page.getByText('Integration test photo', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '投稿を作成', exact: true }).click();
+  await mediaPicker.setInputFiles([fixturePhoto, {
+    name: 'fixture.mp4',
+    mimeType: 'video/mp4',
+    buffer: await readFile(new URL('./fixtures/xerogram-sample.mp4', import.meta.url)),
+  }]);
+  await page.getByLabel('キャプション', { exact: true }).fill('Scheduled mixed album');
+  await page.getByText('投稿を予約', { exact: true }).click();
+  const date = await page.evaluate(() => {
+    const local = new Date(Date.now() + 60 * 60 * 1000);
+    return new Date(local.getTime() - local.getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
+  });
+  await page.getByLabel('予約日時（端末の時刻）', { exact: true }).fill(date);
+  const scheduled = page.waitForResponse(response =>
+    response.url() === endpoint && response.request().postDataJSON()?.op === 'upload_album');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '投稿', exact: true }).click();
+  const scheduledResponse = await scheduled;
+  assert.equal(scheduledResponse.status(), 200);
+  assert.deepEqual(await scheduledResponse.json(), { scheduled: true });
+  await page.getByText('投稿を予約しました。', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Scheduled mixed album', { exact: true }).count(), 0);
   await page.getByRole('button', { name: 'DM', exact: true }).first().click();
   await page.getByRole('button', { name: /Fixture conversation/ }).click();
   await page.getByText('Fixture incoming message', { exact: true }).waitFor();
@@ -234,7 +258,7 @@ try {
   assert.equal(await guest.evaluate(() => localStorage.getItem('xerox_watch_history')), '[{"videoId":"private-fixture-video"}]');
   assert.equal(await guest.evaluate(() => localStorage.getItem('xerox_subscriptions')), '["private-fixture-channel"]');
   await guest.close();
-  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state, service worker updates, multi-account isolation and guest isolation.');
+  console.log('Xerogram browser integration passed for authentication, photo upload, scheduled mixed albums, DM reply, notification read state, service worker updates, multi-account isolation and guest isolation.');
 } finally {
   try {
     await browser?.close();
