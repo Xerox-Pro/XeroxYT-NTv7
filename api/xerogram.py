@@ -669,7 +669,15 @@ def dispatch(cl, op, body):
         return {"id": str(row.pk), "text": row.text, "user": person(row.user)}
     if op == "comment_likers":
         comment_id = field(body, "id", 100, r"[0-9]+")
-        return page([person(item) for item in cl.comment_likers(comment_id, amount=60)])
+        try:
+            items, next_id = cl.comment_likers_gql_chunk(comment_id, end_cursor=cursor)
+        except (ig.ClientForbiddenError, ig.ClientNotFoundError, ig.ClientLoginRequired):
+            if cursor:
+                raise
+            items, next_id = [], ""
+        if not items and not cursor:
+            return page([person(item) for item in cl.comment_likers(comment_id)])
+        return page([person(item) for item in items], next_id if items and next_id != cursor else "")
     if op in ("comment_like", "comment_unlike"):
         method = cl.comment_like if op == "comment_like" else cl.comment_unlike
         return {"ok": bool(method(int(field(body, "id", 100, r"[0-9]+"))))}

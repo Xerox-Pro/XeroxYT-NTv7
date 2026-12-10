@@ -287,13 +287,29 @@ class XerogramTest(unittest.TestCase):
     def test_comment_likers_return_only_public_profile_fields(self):
         self.cookie()
         cl = Mock(spec=x.Client)
+        cl.comment_likers_gql_chunk.return_value = ([], "")
         cl.comment_likers.return_value = [{"pk": "22", "username": "sample", "email": "private@example.com"}]
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
             response = self.post("comment_likers", slot="a", id="44")
             self.assertEqual(response.json["items"][0]["username"], "sample")
             self.assertNotIn("email", response.json["items"][0])
             self.assertEqual(self.post("comment_likers", slot="a", id="44_11").status_code, 400)
-        cl.comment_likers.assert_called_once_with("44", amount=60)
+        cl.comment_likers.assert_called_once_with("44")
+
+    def test_comment_likers_forward_cursor_and_end_on_repeated_cursor(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.comment_likers_gql_chunk.side_effect = [
+            ([{"id": "22", "username": "first"}], "next"),
+            ([{"id": "23", "username": "second"}], "next"),
+        ]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            first = self.post("comment_likers", slot="a", id="44")
+            later = self.post("comment_likers", slot="a", id="44", cursor=first.json["cursor"])
+        self.assertEqual((first.json["items"][0]["id"], later.json["items"][0]["id"]), ("22", "23"))
+        self.assertEqual(later.json["cursor"], "")
+        self.assertEqual([c.kwargs["end_cursor"] for c in cl.comment_likers_gql_chunk.call_args_list], ["", "next"])
+        cl.comment_likers.assert_not_called()
 
     def test_save_to_collection_passes_validated_ids_to_instagram(self):
         self.cookie()
