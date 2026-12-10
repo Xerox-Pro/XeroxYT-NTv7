@@ -626,6 +626,19 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("thread_media", slot="a", id="44_11").status_code, 400)
         cl.direct_media.assert_called_once_with(44, amount=20)
 
+    def test_hidden_dm_requests_use_the_spam_folder(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.direct_spam_chunk.return_value = ([], "next")
+        cl.direct_thread_hide.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("hidden_inbox", slot="a", cursor="previous")
+            self.assertEqual(response.json, {"items": [], "cursor": "next"})
+            self.assertEqual(self.post("move_request_to_hidden", slot="a", id="44").json, {"ok": True})
+            self.assertEqual(self.post("move_request_to_hidden", slot="a", id="44_11").status_code, 400)
+        cl.direct_spam_chunk.assert_called_once_with(cursor="previous")
+        cl.direct_thread_hide.assert_called_once_with(44, move_to_spam=True)
+
     def test_notifications_only_mark_seen_when_requested(self):
         self.cookie()
         cl = Mock(spec=x.Client)

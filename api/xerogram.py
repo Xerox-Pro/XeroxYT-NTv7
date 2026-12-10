@@ -683,9 +683,11 @@ def dispatch(cl, op, body):
     if op in ("pin_post", "unpin_post"):
         method = cl.media_pin if op == "pin_post" else cl.media_unpin
         return {"ok": bool(method(ident(body).split("_", 1)[0]))}
-    if op in ("inbox", "pending_inbox", "share_post_targets"):
+    if op in ("inbox", "pending_inbox", "hidden_inbox", "share_post_targets"):
         if op == "pending_inbox":
             threads, next_id = cl.direct_pending_chunk(cursor=cursor or None)
+        elif op == "hidden_inbox":
+            threads, next_id = cl.direct_spam_chunk(cursor=cursor or None)
         else:
             threads, next_id = cl.direct_threads_chunk(thread_message_limit=1, cursor=cursor or None)
         return page([{"id": str(row.id), "title": row.thread_title, "group": row.is_group,
@@ -737,6 +739,9 @@ def dispatch(cl, op, body):
                 "title": thread.thread_title, "group": thread.is_group, "messagesMuted": thread.muted, "callsMuted": thread.vc_muted,
                 "users": [person(item) for item in thread.users],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
+    if op == "move_request_to_hidden":
+        thread_id = int(field(body, "id", 100, r"[0-9]+"))
+        return {"ok": bool(cl.direct_thread_hide(thread_id, move_to_spam=True))}
     if op in ("mute_thread", "unmute_thread", "mute_calls", "unmute_calls", "mark_thread_unread", "hide_thread", "rename_thread"):
         thread_id = int(ident(body))
         methods = {

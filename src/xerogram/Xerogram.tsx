@@ -124,7 +124,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'notifications', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'notifications', 'pending_inbox', 'hidden_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets', 'thread_media'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -523,7 +523,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         <span><strong>{row.title || 'チャット'}</strong><small>{row.text}</small></span>
       </button>;
     });
-    if (screen.op === 'pending_inbox') return rows.map(item => {
+    if (['pending_inbox', 'hidden_inbox'].includes(screen.op)) return rows.map(item => {
       const row = item as Thread;
       return <article className="xg-text-row" key={row.id}>
         <div className="xg-person"><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'メッセージ'}</strong></div>
@@ -536,6 +536,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
               void action('hide_thread', {id:row.id}, () => updateItems(items => items.filter(item => (item as Thread).id !== row.id)));
             }
           }}>非表示</button>
+          {screen.op === 'pending_inbox' && <button className="xg-shortcut" disabled={sending} onClick={() => {
+            if (window.confirm('この会話からの今後のリクエストを非表示のリクエストに移しますか？')) {
+              void action('move_request_to_hidden', {id:row.id}, () =>
+                updateItems(items => items.filter(item => (item as Thread).id !== row.id)));
+            }
+          }}>今後のリクエストを非表示</button>}
         </div>
       </article>;
     });
@@ -780,6 +786,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       <button className="xg-shortcut" disabled={sending} onClick={() => {
         void action<Page>('mark_notifications_seen', {}, result => install(result));
       }}>すべて既読にする</button>}
+    {screen.op === 'pending_inbox' && <button className="xg-shortcut"
+      onClick={() => open({op:'hidden_inbox', label:'非表示のリクエスト'})}>非表示のリクエスト</button>}
     {screen.op === 'inbox' && <form className="xg-inbox-tools" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
