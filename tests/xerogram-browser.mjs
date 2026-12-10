@@ -209,7 +209,32 @@ try {
   assert.ok(await cookie());
   assert.equal(await otherCookie(), undefined);
   assert.equal(await otherPost.count(), 0);
-  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state, service worker updates and multi-account isolation.');
+  await page.evaluate(() => {
+    localStorage.setItem('xerox_watch_history', '[{"videoId":"private-fixture-video"}]');
+    localStorage.setItem('xerox_subscriptions', '["private-fixture-channel"]');
+  });
+  const guest = await context.newPage();
+  const guestAccountRequests = [];
+  guest.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin && /^\/api\/(?:account(?:\/|$)|xerogram(?:\/|$))/.test(url.pathname)) {
+      guestAccountRequests.push(url.pathname);
+    }
+  });
+  await guest.route('https://www.instagram.com/reel/Example/embed/', route =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Public reel fixture</p>' }));
+  await guest.goto(origin + '/xerogram/guest', { waitUntil: 'domcontentloaded' });
+  await guest.getByRole('heading', { name: '公開投稿・リールを見る', exact: true }).waitFor();
+  await guest.getByLabel('Instagramの共有リンク', { exact: true }).fill('https://www.instagram.com/reel/Example/?igsh=test');
+  await guest.getByRole('button', { name: 'リンクを確認', exact: true }).click();
+  await guest.frameLocator('iframe[title="Instagramの公開投稿"]').getByText('Public reel fixture', { exact: true }).waitFor();
+  const guestText = await guest.locator('main').innerText();
+  assert.doesNotMatch(guestText, /sample_2fa|private-fixture-video|private-fixture-channel/);
+  assert.deepEqual(guestAccountRequests, []);
+  assert.equal(await guest.evaluate(() => localStorage.getItem('xerox_watch_history')), '[{"videoId":"private-fixture-video"}]');
+  assert.equal(await guest.evaluate(() => localStorage.getItem('xerox_subscriptions')), '["private-fixture-channel"]');
+  await guest.close();
+  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply, notification read state, service worker updates, multi-account isolation and guest isolation.');
 } finally {
   try {
     await browser?.close();
