@@ -234,6 +234,10 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-toolbar h2 { font-size: 1.12rem; letter-spacing: -.025em; }
 .xg-toolbar button, .xg-actions button { border-radius: .7rem; }
 .xg-actions { gap: .35rem; }
+.xg-thread-settings { padding: .15rem .8rem; border-bottom: 1px solid var(--xg-line); }
+.xg-thread-settings summary { display: flex; width: fit-content; align-items: center; gap: .5rem; min-height: 36px; padding: .3rem .5rem; border-radius: .55rem; cursor: pointer; }
+.xg-thread-settings summary:hover, .xg-thread-settings[open] summary { background: var(--xg-soft); }
+.xg-thread-settings .xg-actions { padding: .35rem 0 .55rem; }
 .xg-section > .xg-actions { padding: .5rem .8rem; border-bottom: 1px solid var(--xg-line); }
 .xg-section > .xg-actions button { background: var(--xg-soft); padding: .4rem .65rem; }
 .xg-scroll { padding: 1.1rem; }

@@ -196,6 +196,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     void writeCache(account, screen.op, args, updated);
   }
 
+  function updateThreadMute(field: 'callsMuted' | 'messagesMuted', value: boolean) {
+    const current = status.current.page;
+    if (!current) return;
+    const updated = {...current, [field]:value};
+    install(updated);
+    void writeCache(account, screen.op, args, updated);
+  }
+
   function updateItems(next: (items: unknown[]) => unknown[]) {
     const current = status.current.page || emptyPage;
     const nextPage = { ...current, items: next(current.items) };
@@ -620,31 +628,30 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       if(title?.trim())void action<{id:string; title:string}>('create_highlight',{title,story:args.story},
         result=>open({op:'highlight',label:result.title,args:{id:result.id,own:true}}));
     }}>新しいハイライトを作成</button>}
-    {thread && <div className="xg-actions">
-      {page?.group && <button onClick={() => open({op:'search',label:'メンバーを追加',args:{
-        threadId:args.id,threadTitle:page.title || screen.label,excluded:page.users?.map(person=>person.id),
-      }})}>メンバーを追加</button>}
-      <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
-      <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>
-      {typeof page?.callsMuted === 'boolean' && <button disabled={sending} aria-pressed={page.callsMuted} onClick={() => {
-        const callsMuted = !page.callsMuted;
-        void action(callsMuted ? 'mute_calls' : 'unmute_calls', {id:args.id}, () => {
-          const current = status.current.page;
-          if (!current) return;
-          const updated = {...current, callsMuted};
-          install(updated);
-          void writeCache(account, screen.op, args, updated);
-        });
-      }}>{page.callsMuted ? '通話通知のミュートを解除' : '通話通知をミュート'}</button>}
-      <button disabled={sending} onClick={() => void action('mark_thread_unread', {id:args.id}, back)}>未読にする</button>
-      <button disabled={sending} onClick={() => {
-        const title=window.prompt('会話名',page?.title || screen.label);
-        if(title?.trim())void action('rename_thread', {id:args.id,title}, () => void load());
-      }}>会話名を変更</button>
-      <button disabled={sending} onClick={() => {
-        if(window.confirm('受信箱からこの会話を非表示にしますか？'))void action('hide_thread', {id:args.id}, back);
-      }}>非表示</button>
-    </div>}
+    {thread && <details className="xg-thread-settings">
+      <summary><Settings size={16} aria-hidden="true"/> 会話の設定</summary>
+      <div className="xg-actions">
+        {page?.group && <button onClick={() => open({op:'search',label:'メンバーを追加',args:{
+          threadId:args.id,threadTitle:page.title || screen.label,excluded:page.users?.map(person=>person.id),
+        }})}>メンバーを追加</button>}
+        {typeof page?.messagesMuted === 'boolean' && <button disabled={sending} aria-pressed={page.messagesMuted} onClick={() => {
+          const messagesMuted = !page.messagesMuted;
+          void action(messagesMuted ? 'mute_thread' : 'unmute_thread', {id:args.id}, () => updateThreadMute('messagesMuted', messagesMuted));
+        }}>{page.messagesMuted ? 'メッセージ通知のミュートを解除' : 'メッセージ通知をミュート'}</button>}
+        {typeof page?.callsMuted === 'boolean' && <button disabled={sending} aria-pressed={page.callsMuted} onClick={() => {
+          const callsMuted = !page.callsMuted;
+          void action(callsMuted ? 'mute_calls' : 'unmute_calls', {id:args.id}, () => updateThreadMute('callsMuted', callsMuted));
+        }}>{page.callsMuted ? '通話通知のミュートを解除' : '通話通知をミュート'}</button>}
+        <button disabled={sending} onClick={() => void action('mark_thread_unread', {id:args.id}, back)}>未読にする</button>
+        <button disabled={sending} onClick={() => {
+          const title=window.prompt('会話名',page?.title || screen.label);
+          if(title?.trim())void action('rename_thread', {id:args.id,title}, () => void load());
+        }}>会話名を変更</button>
+        <button disabled={sending} onClick={() => {
+          if(window.confirm('受信箱からこの会話を非表示にしますか？'))void action('hide_thread', {id:args.id}, back);
+        }}>非表示</button>
+      </div>
+    </details>}
     <div ref={scroll} className={'xg-scroll' + (screen.op === 'reels' ? ' xg-reels' : '')}>
       {screen.op === 'feed' && storyPeople.length > 0 && <div className="xg-story-strip" aria-label="ストーリー">
         {storyPeople.slice(0, 12).map(person => <button key={person.id} onClick={() => show('story', '@' + person.username, person.id)}><span><Avatar person={person}/></span><small>{person.username}</small></button>)}

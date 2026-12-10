@@ -570,7 +570,7 @@ def dispatch(cl, op, body):
             raise Failure("INPUT", 400)
         changed = [row for row in messages if row["revision"] != known.get(row["id"])]
         return {**page(changed, raw.get("oldest_cursor")), "order": [row["id"] for row in messages],
-                "title": thread.thread_title, "group": thread.is_group, "callsMuted": thread.vc_muted,
+                "title": thread.thread_title, "group": thread.is_group, "messagesMuted": thread.muted, "callsMuted": thread.vc_muted,
                 "users": [person(item) for item in thread.users],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
     if op in ("mute_thread", "unmute_thread", "mute_calls", "unmute_calls", "mark_thread_unread", "hide_thread", "rename_thread"):
