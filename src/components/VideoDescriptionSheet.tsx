@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import RichText from './RichText';
 import { useEffect, useRef, type ReactNode } from "react";
 import { X, ThumbsUp, CalendarDays, Eye } from "lucide-react";
@@ -39,12 +40,12 @@ export default function VideoDescriptionSheet({
         <div className="sheet-drag-handle" />
         <header className="sheet-heading">
           <h2>{video.title}</h2>
-          <button aria-label="概要欄を閉じる" onClick={onClose}>
+          <GlassControl aria-label="概要欄を閉じる" onClick={onClose}>
             <X size={24} />
-          </button>
+          </GlassControl>
         </header>
         <div className="description-sheet-scroll">
-          <button
+          <GlassControl
             className="description-channel"
             onClick={() => {
               onClose();
@@ -58,7 +59,7 @@ export default function VideoDescriptionSheet({
               className="w-9 h-9 rounded-full"
             />
             <strong>{video.author}</strong>
-          </button>
+          </GlassControl>
           <div className="description-stats">
             <div>
               <strong>
@@ -81,7 +82,7 @@ export default function VideoDescriptionSheet({
             {renderBody ? renderBody(video.description || '概要欄はありません。') : <RichText text={video.description || '概要欄はありません。'} onSelectChannel={onSelectChannel}/>}
 
           </div>
-          <button
+          <GlassControl
             className="description-channel description-channel-large"
             onClick={() => {
               onClose();
@@ -98,7 +99,7 @@ export default function VideoDescriptionSheet({
               <strong>{video.author}</strong>
               <small>チャンネルを表示</small>
             </span>
-          </button>
+          </GlassControl>
           <section className="description-details">
             <h4>動画の詳細</h4>
             <p>

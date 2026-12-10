@@ -1,3 +1,4 @@
+import {GlassSelect} from './liquid-glass/glass-select';
 import {apiFetch,getApiPreference,setApiPreference} from '../lib/apiTransport.mjs';
 import {Fragment,useCallback,useEffect,useRef,useState} from 'react';
 import {useSiteAccount} from './AccountGate';
@@ -152,9 +153,9 @@ export default function AdminPanel(){
   {view==='users'&&<>
   <div className="my-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm" role="search" aria-label="管理対象アカウントの絞り込み">
    <label className="flex min-w-[170px] flex-1 flex-col gap-1">ユーザー名検索<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="ユーザー名の一部を入力" className="w-full rounded-lg border bg-white p-2"/></label>
-   <label className="flex flex-col gap-1">アカウント状態<select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)} className="rounded-lg border bg-white p-2"><option value="all">すべて</option><option value="banned">BAN中</option><option value="traffic">通信停止中</option><option value="active">有効</option><option value="master">マスター</option><option value="viewing">閲覧中</option><option value="offline">オフライン</option></select></label>
-   <label className="flex flex-col gap-1">画面モード<select value={modeFilter} onChange={event=>setModeFilter(event.target.value)} className="rounded-lg border bg-white p-2"><option value="all">すべて</option><option value="off">通常</option><option value="chaos">カオス</option><option value="chaos2">カオス2</option><option value="jelly">ゼリー</option><option value="spin">スピン</option><option value="quake">地震</option><option value="zero">無重力</option><option value="mirror">ミラー</option><option value="burning">バーニング</option><option value="cleaning">クリーニング</option></select></label>
-   <label className="flex flex-col gap-1">表示順<select value={sort} onChange={event=>setSort(event.target.value)} className="rounded-lg border bg-white p-2"><option value="viewing">閲覧中を先に表示</option><option value="communication">最終通信が新しい順</option><option value="registered">登録が新しい順</option><option value="oldest">登録が古い順</option></select></label>
+   <GlassSelect label="アカウント状態" value={statusFilter} onValueChange={value=>{if(value)setStatusFilter(value);}} options={[{value:'all',label:'すべて'},{value:'banned',label:'BAN中'},{value:'traffic',label:'通信停止中'},{value:'active',label:'有効'},{value:'master',label:'マスター'},{value:'viewing',label:'閲覧中'},{value:'offline',label:'オフライン'}]}/>
+   <GlassSelect label="画面モード" value={modeFilter} onValueChange={value=>{if(value)setModeFilter(value);}} options={[{value:'all',label:'すべて'},{value:'off',label:'通常'},{value:'chaos',label:'カオス'},{value:'chaos2',label:'カオス2'},{value:'jelly',label:'ゼリー'},{value:'spin',label:'スピン'},{value:'quake',label:'地震'},{value:'zero',label:'無重力'},{value:'mirror',label:'ミラー'},{value:'burning',label:'バーニング'},{value:'cleaning',label:'クリーニング'}]}/>
+   <GlassSelect label="表示順" value={sort} onValueChange={value=>{if(value)setSort(value);}} options={[{value:'viewing',label:'閲覧中を先に表示'},{value:'communication',label:'最終通信が新しい順'},{value:'registered',label:'登録が新しい順'},{value:'oldest',label:'登録が古い順'}]}/>
    <button type="button" className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40" disabled={!search&&statusFilter==='all'&&modeFilter==='all'} onClick={()=>{setSearch('');setStatusFilter('all');setModeFilter('all');}}>絞り込み解除</button>
   </div>
   <p className="text-xs text-gray-500" role="status">{filteredAccounts.length} / {accountRows.length} アカウント表示</p>

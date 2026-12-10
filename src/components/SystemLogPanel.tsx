@@ -1,3 +1,4 @@
+import {GlassControl} from './GlassControl';
 import {onRealtime,useAccountRealtime} from '../lib/accountRealtime';
 import {apiFetch} from '../lib/apiTransport.mjs';
 import {useEffect,useRef,useState} from 'react';
@@ -149,9 +150,9 @@ export default function SystemLogPanel({
     <span className={error?'text-red-700':live?'text-emerald-700':'text-gray-500'} role="status">
      {enabled===null?'● 設定未取得':!enabled?'● 無効':error?'● 取得エラー':loading?'● 取得中':live?'● 再生中':mode==='live'?'● 停止中':'● 手動更新'}
     </span>
-    <button type="button" disabled={changing} className="rounded-lg border px-3 py-1.5" onClick={()=>void toggleMonitoring()}>
+    <GlassControl type="button" disabled={changing} className="rounded-lg border px-3 py-1.5" onClick={()=>void toggleMonitoring()}>
      {enabled===null?'設定を再取得':enabled?'モニターを無効化':'モニターを有効化'}
-    </button>
+    </GlassControl>
    </div>
   </div>
   {settingsError&&<p className="mt-3 text-sm text-red-700" role="alert">{settingsError}</p>}
@@ -182,9 +183,9 @@ export default function SystemLogPanel({
      エラーのみ（400以上）
     </label>
     {mode==='live'
-     ?<button type="button" className="rounded-lg border bg-white px-3 py-2" onClick={()=>setPlaying(value=>!value)}>{playing?'停止':'再生'}</button>
-     :<button type="button" disabled={loading} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-50" onClick={()=>setManualRefresh(value=>value+1)}>更新</button>}
-    <button type="button" className="rounded-lg border bg-white px-3 py-2" onClick={()=>setLogs([])}>表示をクリア</button>
+     ?<GlassControl type="button" className="rounded-lg border bg-white px-3 py-2" onClick={()=>setPlaying(value=>!value)}>{playing?'停止':'再生'}</GlassControl>
+     :<GlassControl type="button" disabled={loading} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-50" onClick={()=>setManualRefresh(value=>value+1)}>更新</GlassControl>}
+    <GlassControl type="button" className="rounded-lg border bg-white px-3 py-2" onClick={()=>setLogs([])}>表示をクリア</GlassControl>
    </div>
    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
     <span>表示 {displayed.length}件（直近最大200件）</span>

@@ -1,3 +1,5 @@
+import { GlassLayer } from './liquid-glass/glass-layer';
+import { GlassBadge } from './liquid-glass/glass-badge';
 import VideoThumbnail from "./VideoThumbnail";
 import { recordImpression } from '../lib/recommendationImpressions.mjs';
 import React, { useState, useEffect } from 'react';
@@ -13,9 +15,11 @@ interface VideoCardProps {
   onSelectChannel?: (channelIdOrName: string) => void;
   hideChannelInfo?: boolean;
   preferMaxResolution?: boolean;
+  animateEntry?: boolean;
 }
 
-const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, hideChannelInfo, preferMaxResolution }) => {
+const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, hideChannelInfo, preferMaxResolution, animateEntry = true }) => {
+  const [highlighted, setHighlighted] = useState(false);
   const isPlaylist = video.type === 'playlist' || video.type === 'mix' || !!video.playlistId;
   const initialThumb = video.videoThumbnails?.[0]?.url || (video.videoId ? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg` : '');
   const [imgSrc, setImgSrc] = useState(initialThumb);
@@ -50,7 +54,7 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, 
   };
 
   return (
-    <motion.div data-physics-piece
+    <motion.div data-feed-entry={animateEntry || undefined} data-physics-piece
       viewport={{ once: true, amount: 0.6 }}
       onViewportEnter={() => { if (!video.isShort) recordImpression(video.videoId); }}
       whileHover={{ y: -3 }}
@@ -59,7 +63,14 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, 
       className="video-card group cursor-pointer flex flex-col select-none"
     >
       {/* 16:9 サムネイルカード */}
-      <div 
+      <button type="button" aria-label={video.title}
+        onPointerEnter={event => setHighlighted(event.pointerType !== 'touch')}
+        onPointerDown={() => setHighlighted(true)}
+        onPointerUp={event => { if (event.pointerType === 'touch') setHighlighted(false); }}
+        onPointerLeave={() => setHighlighted(false)}
+        onPointerCancel={() => setHighlighted(false)}
+        onFocus={() => setHighlighted(true)}
+        onBlur={() => setHighlighted(false)}
         onClick={onClick}
         className="thumbnail-frame relative aspect-video rounded-xl overflow-hidden bg-gray-100 border border-gray-200/80 shadow-2xs group-hover:shadow-md transition-shadow duration-300"
       >
@@ -72,6 +83,10 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, 
           </div>
         )}
         
+        {highlighted && !isPlaylist && <span data-glass-host="" aria-hidden="true" className="absolute inset-0 m-auto grid size-12 place-items-center rounded-full bg-black/55 text-white pointer-events-none">
+
+          <GlassLayer material="tinted" swell={false}/><PlayCircle size={26}/>
+        </span>}
         {isPlaylist ? (
           <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
             <ListMusic className="text-white w-10 h-10 mb-2" />
@@ -86,10 +101,10 @@ const VideoCard: React.FC<VideoCardProps> = ({ video, onClick, onSelectChannel, 
               <span>{video.type === 'mix' ? 'MIX' : 'PLAYLIST'}</span>
             </>
           ) : (
-            formatDuration(video.lengthSeconds)
+            (video.isLive || video.isLiveContent) ? (highlighted ? <GlassBadge>ライブ</GlassBadge> : "ライブ") : formatDuration(video.lengthSeconds)
           )}
         </div>
-      </div>
+      </button>
       
       {/* 情報エリア */}
       <div className="mt-3 flex items-start space-x-3">

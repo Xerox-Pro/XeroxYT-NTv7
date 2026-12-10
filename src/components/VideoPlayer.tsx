@@ -1,3 +1,5 @@
+import { GlassControl } from './GlassControl';
+import { GlassTabs } from './liquid-glass/glass-tabs';
 import CompactError from './CompactError';
 import {useDeviceProfile} from '../lib/deviceProfile';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
@@ -1371,9 +1373,9 @@ export default function VideoPlayer({
                 )}
               </div>
 
-              <motion.button
-                onClick={handleSubClick}
-                whileTap={{ scale: 0.93 }}
+              <GlassControl
+                onClick={handleSubClick} aria-pressed={isSubscribed}
+
                 className={`watch-subscribe ml-4 px-4 py-2 text-xs font-bold rounded-full transition-colors duration-200 shadow-xs ${
                   isSubscribed
                     ? 'bg-gray-100 text-gray-800 hover:bg-gray-200 border border-gray-200'
@@ -1388,58 +1390,58 @@ export default function VideoPlayer({
                 ) : (
                   <><span className="sm:hidden">登録</span><span className="hidden sm:inline">チャンネル登録</span></>
                 )}
-              </motion.button>
+              </GlassControl>
             </div>
 
             {/* アクションボタン */}
             <div className="watch-actions flex items-center gap-2 overflow-x-auto no-scrollbar">
-              <PlaybackSettings>{gasPlayer&&streaming&&<><label className="playback-range"><span>画質（現在 {streamSource?.height||'取得中'}p）</span><select aria-label="ストリーミング画質" value={playerPreferences.quality} onChange={e=>{saveCurrentSample();updatePlayerPreferences({quality:Number(e.target.value)});}}><option value={0}>最高画質（自動）</option>{Array.from(new Set<number>((manifest?.id===videoId?manifest.data.tracks:[]).map((s:any)=>Number(s.height)))).sort((a,b)=>b-a).map(h=><option key={h} value={h}>{h}p</option>)}</select></label>{streamSource?.video&&<><p className="settings-note">保存が許可された動画のみ。分離形式は映像と音声を別々に保存します（各100MBまで）。</p>{[{track:streamSource.video,kind:'video',label:streamSource.audio?'映像':'動画'},...(streamSource.audio?[{track:streamSource.audio,kind:'audio',label:'音声'}]:[])].map(item=><button key={item.kind} className="playback-toggle" disabled={downloadStatus==='保存中…'} onClick={async()=>{if(!window.confirm('この素材を保存する権限がありますか？'))return;setDownloadStatus('保存中…');try{await downloadPipedTrack(item.track,videoId,item.kind);setDownloadStatus('保存要求を送信しました。');}catch{setDownloadStatus('保存できませんでした。配信側の制限や容量をご確認ください。');}}}>{item.label}をダウンロード</button>)}<p role="status">{downloadStatus}</p></>}</>}{youtubeLinked&&<button className="playback-toggle" disabled={youtubeActionBusy} onClick={async()=>{if(await youtubeAction('watchLater'))setYoutubeActionError('YouTubeの「後で見る」に追加しました。');}}>YouTubeの「後で見る」に追加</button>}</PlaybackSettings>
-              <div className="flex items-center bg-gray-100 rounded-full p-0.5 border border-gray-200 shadow-2xs">
-                <motion.button
+              <PlaybackSettings>{gasPlayer&&streaming&&<><label className="playback-range"><span>画質（現在 {streamSource?.height||'取得中'}p）</span><select aria-label="ストリーミング画質" value={playerPreferences.quality} onChange={e=>{saveCurrentSample();updatePlayerPreferences({quality:Number(e.target.value)});}}><option value={0}>最高画質（自動）</option>{Array.from(new Set<number>((manifest?.id===videoId?manifest.data.tracks:[]).map((s:any)=>Number(s.height)))).sort((a,b)=>b-a).map(h=><option key={h} value={h}>{h}p</option>)}</select></label>{streamSource?.video&&<><p className="settings-note">保存が許可された動画のみ。分離形式は映像と音声を別々に保存します（各100MBまで）。</p>{[{track:streamSource.video,kind:'video',label:streamSource.audio?'映像':'動画'},...(streamSource.audio?[{track:streamSource.audio,kind:'audio',label:'音声'}]:[])].map(item=><GlassControl key={item.kind} className="playback-toggle" disabled={downloadStatus==='保存中…'} onClick={async()=>{if(!window.confirm('この素材を保存する権限がありますか？'))return;setDownloadStatus('保存中…');try{await downloadPipedTrack(item.track,videoId,item.kind);setDownloadStatus('保存要求を送信しました。');}catch{setDownloadStatus('保存できませんでした。配信側の制限や容量をご確認ください。');}}}>{item.label}をダウンロード</GlassControl>)}<p role="status">{downloadStatus}</p></>}</>}{youtubeLinked&&<GlassControl className="playback-toggle" disabled={youtubeActionBusy} onClick={async()=>{if(await youtubeAction('watchLater'))setYoutubeActionError('YouTubeの「後で見る」に追加しました。');}}>YouTubeの「後で見る」に追加</GlassControl>}</PlaybackSettings>
+              <div className="watch-rating flex items-center bg-gray-100 rounded-full p-0.5 border border-gray-200 shadow-2xs">
+                <GlassControl
                   onClick={handleLike}
-                  aria-label="高く評価"
+                  aria-label="高く評価" aria-pressed={isLiked}
                   disabled={youtubeActionBusy}
-                  whileTap={{ scale: 0.88 }}
+
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-l-full transition-colors duration-150 ${
                     isLiked ? 'text-blue-600 bg-blue-50' : 'text-gray-800 hover:bg-gray-200'
                   }`}
                 >
                   <ThumbsUp size={15} className={`${isLiked ? 'fill-blue-600 text-blue-600 animate-yt-pop' : ''}`} />
                   <span>{formatNumberJP((activeVideo.likeCount || 0) + likeCountDelta)}</span>
-                </motion.button>
+                </GlassControl>
                 <div className="w-[1px] h-4 bg-gray-300"></div>
-                <motion.button
+                <GlassControl
                   onClick={handleDislike}
-                  aria-label="低く評価"
+                  aria-label="低く評価" aria-pressed={isDisliked}
                   disabled={youtubeActionBusy}
-                  whileTap={{ scale: 0.88 }}
+
                   className={`px-3 py-1.5 text-xs rounded-r-full transition-colors duration-150 ${
                     isDisliked ? 'text-blue-600 bg-blue-50' : 'text-gray-800 hover:bg-gray-200'
                   }`}
                 >
                   <ThumbsDown size={15} className={`${isDisliked ? 'fill-blue-600 text-blue-600 animate-yt-pop' : ''}`} />
-                </motion.button>
+                </GlassControl>
               </div>
 
-              {onRequestPip&&<button type="button" aria-label="画面内PiPで再生" title="動画を小窓にしてサイト内を閲覧" onClick={onRequestPip} className="p-2 rounded-full bg-gray-100 hover:bg-gray-200"><PictureInPicture2 size={19}/></button>}
+              {onRequestPip&&<GlassControl type="button" aria-label="画面内PiPで再生" title="動画を小窓にしてサイト内を閲覧" onClick={onRequestPip} className="p-2 rounded-full bg-gray-100 hover:bg-gray-200"><PictureInPicture2 size={19}/></GlassControl>}
               {/* 通常動画の自動再生は高評価などと同じ操作列に置く。 */}
               {!playlistId && !playlistQueue.length && !isMini && (
-                <motion.button
+                <GlassControl
                   type="button"
                   role="switch"
                   aria-checked={autoNext}
                   aria-label="次の動画を自動再生"
                   title={autoNext ? '動画終了10秒後に次の関連動画を再生します' : '動画終了後に自動で次へ進みません'}
                   onClick={() => setAutoNext(value => !value)}
-                  whileTap={{ scale: 0.92 }}
+
                   className={`shrink-0 inline-grid h-9 w-9 place-items-center rounded-full border shadow-2xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600 ${autoNext ? 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800' : 'border-gray-200 bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
                 >
                   <SkipForward size={19} aria-hidden="true" />
-                </motion.button>
+                </GlassControl>
               )}
 
               
-              <motion.button
+              <GlassControl
                 aria-label="共有"
                 title="共有"
                 onClick={() => {
@@ -1451,16 +1453,16 @@ export default function VideoPlayer({
                     setTimeout(() => setCopiedToast(false), 2500);
                   }
                 }}
-                whileTap={{ scale: 0.92 }}
+
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full text-xs font-semibold border border-gray-200 transition-colors shadow-2xs"
               >
                 <Share2 size={18} />
-              </motion.button>
+              </GlassControl>
 
-              <motion.button
+              <GlassControl
                 onClick={handleReloadPlayer}
                 aria-label="プレイヤーを再読み込み"
-                whileTap={{ scale: 0.92 }}
+
                 disabled={refreshingIframe || cooldownSec > 0}
                 title={cooldownSec > 0 ? `再読み込みは${cooldownSec}秒後に可能になります` : "プレイヤーのURLを再取得してプレイヤーを再読み込み"}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full text-xs font-semibold border border-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
@@ -1471,21 +1473,21 @@ export default function VideoPlayer({
                   <RotateCw size={15} className={cooldownSec > 0 ? "opacity-50" : ""} />
                 )}
 
-              </motion.button>
+              </GlassControl>
 
               {onOpenAddToPlaylist && (
-                <motion.button
+                <GlassControl
                   aria-label="再生リストに保存"
                   title="再生リストに保存"
                   onClick={() => onOpenAddToPlaylist(activeVideo)}
-                  whileTap={{ scale: 0.92 }}
+
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full text-xs font-semibold border border-gray-200 transition-colors shadow-2xs"
                 >
                   <Plus size={18} />
-                </motion.button>
+                </GlassControl>
               )}
 
-              <motion.button
+              <GlassControl
                 type="button"
                 onClick={() => {
                   const muted = !isMutedRef.current;
@@ -1497,15 +1499,15 @@ export default function VideoPlayer({
                     postPlayerCommand('setVolume', [100]);
                   }
                 }}
-                whileTap={{ scale: 0.92 }}
+
                 aria-label={isMuted ? 'ミュート解除' : 'ミュート'}
                 aria-pressed={isMuted}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full text-xs font-semibold border border-gray-200 transition-colors shadow-2xs"
               >
                 {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
 
-              </motion.button>
-              <button
+              </GlassControl>
+              <GlassControl
                 type="button"
                 disabled={streaming}
                 aria-label={streaming?'字幕は埋め込みで利用できます':captionsEnabled ? '字幕をオフにする' : '字幕をオンにする'}
@@ -1515,7 +1517,7 @@ export default function VideoPlayer({
                 className={captionsEnabled ? "shrink-0 grid place-items-center rounded-full border p-2 bg-gray-900 text-white border-gray-900" : "shrink-0 grid place-items-center rounded-full border p-2 bg-gray-100 text-gray-800 border-gray-200"}
               >
                 <Captions size={18} />
-              </button>
+              </GlassControl>
 
               {/* キーボードショートカットヘルプ表示ボタン */}
               <motion.button
@@ -1654,7 +1656,7 @@ export default function VideoPlayer({
       </div>
 
       {/* 関連動画 & ライブチャット サイドバー */}
-      <div className="w-full md:w-[320px] lg:w-[380px] xl:w-[400px] shrink-0 flex flex-col gap-3">
+      <div className="watch-companion w-full md:w-[320px] lg:w-[380px] xl:w-[400px] shrink-0 flex flex-col gap-3">
         {!isMini&&playlistQueue.length>0&&<PlaylistQueuePanel videos={playlistQueue} index={playlistQueueIndex} title={playlistTitle} open={playlistPanelOpen} shuffle={playlistShuffle} repeat={playlistRepeat} onToggle={()=>onPlaylistPanelToggle?.()} onSelect={index=>onQueueSelect?.(index)} onShuffle={()=>onPlaylistShuffle?.()} onRepeat={()=>onPlaylistRepeat?.()}/>}
 
         {hasChat && (
@@ -1662,38 +1664,27 @@ export default function VideoPlayer({
         )}
 
         {isRelatedOpen && (
-          <div className="flex flex-col gap-3">
+          <div className="watch-recommendations flex flex-col gap-3">
+            <h2 className="related-heading">関連動画</h2>
             {/* カテゴリフィルターチップ（ユーザー添付の画像スタイル） */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-              {[
-                { id: 'all', label: 'すべて' },
-                { id: 'author', label: `提供: ${activeVideo?.author || 'チャンネル'}` },
-                { id: 'related', label: '関連動画' },
-                { id: 'recommended', label: 'おすすめ' },
-                { id: 'recent', label: '最近アップロード' },
-              ].map((chip) => (
-                <button
-                  key={chip.id}
-                  onClick={() => setRelatedFilter(chip.id)}
-                  className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors text-xs ${
-                    relatedFilter === chip.id
-                      ? 'bg-gray-900 text-white font-bold'
-                      : 'bg-gray-100 hover:bg-gray-200 text-gray-800'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
+            <div className="related-filters flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+              <GlassTabs className="shrink-0" size="sm" aria-label="関連動画の絞り込み" value={relatedFilter} onValueChange={setRelatedFilter} options={[
+                { value: 'all', label: 'すべて' },
+                { value: 'author', label: `提供: ${activeVideo?.author || 'チャンネル'}` },
+                { value: 'related', label: '関連動画' },
+                { value: 'recommended', label: 'おすすめ' },
+                { value: 'recent', label: '最近アップロード' },
+              ]}/>
             </div>
 
             <ShortsShelf context={{ source: 'related', videoId }} onSelect={(video) => onVideoSelect(video.videoId!, video)} />
 
             {/* 関連動画リスト（履歴動画もしれっとブレンド） */}
+            <div className="watch-related-grid">
             {blendedRecommendations.filter(v => !v.isShort).map((recVideo, idx) => (
               <div
                 key={`${recVideo.videoId}-${recVideo.playlistId || ''}-${idx}`}
-                className="flex gap-2.5 group cursor-pointer"
-                onClick={() => onVideoSelect(recVideo.videoId || '', recVideo)}
+                className="watch-related-card flex gap-2.5 group"
               >
                 <div className="thumbnail-frame w-[160px] shrink-0 relative aspect-video rounded-lg overflow-hidden bg-gray-100 border border-gray-200">
                   <img
@@ -1709,7 +1700,7 @@ export default function VideoPlayer({
                     )}
                   </div>
                 </div>
-                <div className="flex flex-col gap-0.5 overflow-hidden py-0.5 pr-1 flex-1">
+                <div className="related-info flex flex-col gap-0.5 overflow-hidden py-0.5 pr-1 flex-1">
                   <h4 className="font-semibold text-gray-900 leading-snug line-clamp-2 text-xs group-hover:text-blue-600 transition-colors">
                     {recVideo.title}
                   </h4>
@@ -1732,8 +1723,12 @@ export default function VideoPlayer({
                     </div>
                   </div>
                 </div>
+                <button type="button" className="related-play-target" aria-label={recVideo.title}
+                  onClick={() => onVideoSelect(recVideo.videoId || '', recVideo)}/>
               </div>
             ))}
+
+            </div>
 
             {/* 関連動画自動無限スクロール監視要素 & ローディング表示 */}
             <div ref={relatedEndRef} className="h-6" />

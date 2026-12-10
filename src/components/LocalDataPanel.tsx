@@ -1,3 +1,4 @@
+import { GlassActionButton } from './liquid-glass/glass-action-button';
 import {useState} from 'react';
 
 function readSnapshot(){
@@ -19,7 +20,7 @@ export default function LocalDataPanel(){
    const url=URL.createObjectURL(blob),link=document.createElement('a');
    link.href=url;link.download='xerox-local-history.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),1000);setError('');
-  }catch{setError('ローカルデータを書き出せませんでした。');}
+  }catch(error){setError('ローカルデータを書き出せませんでした。');throw error;}
  }
  const history=snapshot?.history||[];
  return <details className="my-section" onToggle={()=>setSnapshot(readSnapshot())}>
@@ -28,7 +29,7 @@ export default function LocalDataPanel(){
   <p className="mt-2 text-sm">通常動画：{history.filter(item=>item.type!=='short').length}件 ／ Shorts：{history.filter(item=>item.type==='short').length}件</p>
   {snapshot?.savedAt&&<p className="text-sm">最終保存：{new Date(snapshot.savedAt).toLocaleString('ja-JP')}</p>}
   <p className="mt-2 text-xs text-gray-500">動画本体は保存しません。ブラウザのサイトデータ削除やプライベートモードでは、保存内容が失われる場合があります。GASの公開リンクを変更せずに利用してください。</p>
-  <button type="button" className="my-back mt-3" onClick={download} disabled={!snapshot}>履歴をJSONで書き出す</button>
+  <GlassActionButton pendingLabel="書き出し中" successLabel="書き出し完了" onAction={download} disabled={!snapshot}>履歴をJSONで書き出す</GlassActionButton>
   {error&&<p role="alert">{error}</p>}
  </details>;
 }

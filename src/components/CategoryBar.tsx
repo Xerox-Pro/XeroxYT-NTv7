@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import {learnedTerms} from '../lib/localRecommendations.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
@@ -59,17 +60,17 @@ export default function CategoryBar({ onSelectCategory, selectedCategory = 'す�
   };
 
   return (
-    <div className="relative h-14 bg-white border-b border-gray-200 sticky top-14 z-30 select-none shadow-2xs">
+    <div className="cinema-genres relative h-14 bg-white border-b border-gray-200 sticky top-14 z-30 select-none shadow-2xs">
       {/* 左スクロールボタン */}
       {showLeftArrow && (
         <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-white via-white/90 to-transparent pr-6 pl-2">
-          <button
+          <GlassControl
             onClick={() => scroll('left')}
             className="p-1.5 rounded-full hover:bg-gray-100 active:scale-95 text-gray-700 bg-white border border-gray-200 shadow-xs transition-transform"
             aria-label="前へスクロール"
           >
             <ChevronLeft size={18} />
-          </button>
+          </GlassControl>
         </div>
       )}
 
@@ -112,13 +113,13 @@ export default function CategoryBar({ onSelectCategory, selectedCategory = 'す�
       {/* 右スクロールボタン */}
       {showRightArrow && (
         <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-l from-white via-white/90 to-transparent pl-6 pr-2">
-          <button
+          <GlassControl
             onClick={() => scroll('right')}
             className="p-1.5 rounded-full hover:bg-gray-100 active:scale-95 text-gray-700 bg-white border border-gray-200 shadow-xs transition-transform"
             aria-label="次へスクロール"
           >
             <ChevronRight size={18} />
-          </button>
+          </GlassControl>
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import {GlassTabs} from './liquid-glass/glass-tabs';
 import RichText from './RichText';
 import CompactError from './CompactError';
 import { useEffect, useRef, useState } from 'react';
@@ -62,8 +63,7 @@ export default function ShortsComments({ videoId, onClose, onSelectChannel, inli
       {!inline && <button ref={close} onClick={onClose} aria-label="コメントを閉じる" className="p-2 rounded-full hover:bg-gray-100"><X size={22} /></button>}
     </header>
     <div className="flex items-center gap-3 px-4 py-3 text-sm">
-      <label htmlFor="shorts-comment-sort">並べ替え</label>
-      <select id="shorts-comment-sort" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} className="bg-gray-100 rounded-lg p-2"><option value="top">評価順</option><option value="newest">新しい順</option></select>
+      <GlassTabs aria-label="コメントの並べ替え" size="sm" value={sort} onValueChange={value=>{setSort(value);setPage(1);}} options={[{value:'top',label:'評価順'},{value:'newest',label:'新しい順'}]}/>
     </div>
     <div ref={scrollRoot} className="overflow-y-auto overscroll-contain p-4 space-y-5 flex-1">
       {comments.map(comment => <article key={comment.id} className="flex items-start gap-3">

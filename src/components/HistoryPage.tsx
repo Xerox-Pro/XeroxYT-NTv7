@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import VideoThumbnail from "./VideoThumbnail";
 import React, { useState } from 'react';
 import { WatchHistoryItem, Video } from '../types';
@@ -31,7 +32,7 @@ export default function HistoryPage({
   const normalVideosCount = history.filter((i) => i.type === 'video').length;
 
   return (
-    <div className="flex-1 max-w-[1400px] w-full mx-auto p-4 md:p-8 bg-white min-h-screen select-none">
+    <div className="cinema-history flex-1 max-w-[1400px] w-full mx-auto p-4 md:p-8 bg-white min-h-screen select-none">
       {/* ヘッダー */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-gray-100">
         <div>
@@ -43,19 +44,19 @@ export default function HistoryPage({
         </div>
 
         {history.length > 0 && (
-          <button
+          <GlassControl
             onClick={() => onClearHistory(activeTab)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-600 text-xs font-bold transition-colors duration-200"
           >
             <Trash2 size={15} />
             <span>{activeTab === 'short' ? 'ショート履歴を消去' : '通常動画の履歴を消去'}</span>
-          </button>
+          </GlassControl>
         )}
       </div>
 
       {/* タブ切り替え（すべて・動画・ショート） */}
       <div className="flex items-center gap-3 mb-8 border-b border-gray-100 pb-3 overflow-x-auto no-scrollbar">
-        <button
+        <GlassControl
           onClick={() => setActiveTab('short')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
             activeTab === 'short'
@@ -65,9 +66,9 @@ export default function HistoryPage({
         >
           <Layers size={16} />
           <span>ショート ({history.filter(item => item.type === 'short').length})</span>
-        </button>
+        </GlassControl>
 
-        <button
+        <GlassControl
           onClick={() => setActiveTab('video')}
           className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
             activeTab === 'video'
@@ -77,7 +78,7 @@ export default function HistoryPage({
         >
           <VideoIcon size={16} />
           <span>通常動画 ({normalVideosCount})</span>
-        </button>
+        </GlassControl>
       </div>
 
       {/* 履歴リスト */}
@@ -108,19 +109,19 @@ export default function HistoryPage({
                 </div>
               </div>
 
-              <button
+              <GlassControl
                 onClick={() => onRemoveHistoryItem(item.videoId, activeTab)}
                 className="absolute top-2 right-2 bg-black/70 hover:bg-red-600 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-all duration-200"
                 title="履歴から削除"
               >
                 <Trash2 size={13} />
-              </button>
+              </GlassControl>
             </div>
           ))}
         </div>
       ) : (
         /* 通常動画 / すべての縦型リスト表示 */
-        <div className="flex flex-col gap-4 max-w-4xl">
+        <div className="cinema-history-list flex flex-col gap-4 max-w-4xl">
           {filteredHistory.map((item) => (
             <div
               key={item.videoId}
@@ -155,13 +156,13 @@ export default function HistoryPage({
                     >
                       {item.title}
                     </h3>
-                    <button
+                    <GlassControl
                       onClick={() => onRemoveHistoryItem(item.videoId, activeTab)}
                       className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
                       title="履歴から削除"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </GlassControl>
                   </div>
 
                   <div 

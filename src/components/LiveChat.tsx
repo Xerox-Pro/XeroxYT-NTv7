@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import Avatar from './Avatar';
@@ -153,7 +154,7 @@ export default function LiveChat({ videoId, getCurrentTime, isTimeAvailable, onS
             <Avatar src={message.avatar} name={message.author} className="w-7 h-7 text-[10px] shrink-0" />
             <div className="min-w-0">
               {message.offset !== undefined ? (
-                <button type="button" className="text-blue-600 hover:underline mr-2" onClick={() => onSeek(message.offset!)}>{formatOffset(message.offset)}</button>
+                <GlassControl type="button" className="text-blue-600 hover:underline mr-2" onClick={() => onSeek(message.offset!)}>{formatOffset(message.offset)}</GlassControl>
               ) : <span className="text-gray-400 mr-2">{message.timestamp}</span>}
               <span className="font-bold text-gray-600">{message.author}</span>
               {message.amount && <span className="ml-2 font-bold text-amber-700">{message.amount}</span>}
@@ -162,8 +163,8 @@ export default function LiveChat({ videoId, getCurrentTime, isTimeAvailable, onS
           </motion.div>
         ))}
       </div>
-      {!following && <button type="button" onClick={followLatest} className="mx-auto mb-2 rounded-full bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-200">最新のチャットへ ↓</button>}
-      {status.includes('取得できません') && <button type="button" className="p-2 text-xs text-blue-600" onClick={() => setAttempt(n => n + 1)}>再試行</button>}
+      {!following && <GlassControl type="button" onClick={followLatest} className="mx-auto mb-2 rounded-full bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-200">最新のチャットへ ↓</GlassControl>}
+      {status.includes('取得できません') && <GlassControl type="button" className="p-2 text-xs text-blue-600" onClick={() => setAttempt(n => n + 1)}>再試行</GlassControl>}
       <div className="px-4 py-3 border-t border-gray-200 text-xs text-gray-500">チャットは閲覧のみ対応しています</div>
     </section>
   );

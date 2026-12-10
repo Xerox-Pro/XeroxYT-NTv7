@@ -1,4 +1,8 @@
+import {GlassAccordion,GlassAccordionList,GlassAccordionItem,GlassAccordionTrigger,GlassAccordionContent} from './liquid-glass/glass-accordion';
+import liquidGlassUiLicense from './liquid-glass/LICENSE?raw';
 import React, { useState } from 'react';
+import surfaceLicense from '../vendor/liquid-glass/LICENSE-css.txt?raw';
+import rimLicense from '../vendor/liquid-glass/LICENSE-rim.txt?raw';
 import { 
   ScrollText, 
   Copy, 
@@ -105,6 +109,18 @@ export default function LicensePage({ onBack }: LicensePageProps) {
             </p>
           </div>
         </section>
+
+        <GlassAccordion className="mb-6 text-sm"><GlassAccordionList><GlassAccordionItem value="licenses">
+          <GlassAccordionTrigger>ガラス表示のライセンス</GlassAccordionTrigger><GlassAccordionContent>
+          {[
+            ['Liquid Glass UI – Bilal Abdullah Gürşen', liquidGlassUiLicense],
+            ['liquid-glass', surfaceLicense],
+            ['Liquid Glass CSS – Studio Waldbach', rimLicense],
+          ].map(([name, license]) => <section key={name} className="mt-4">
+            <h3 className="font-semibold">{name}</h3>
+            <pre className="mt-1 whitespace-pre-wrap text-xs">{license}</pre>
+          </section>)}
+        </GlassAccordionContent></GlassAccordionItem></GlassAccordionList></GlassAccordion>
 
         {/* フッター */}
         <footer className="text-center text-xs text-gray-400 py-4 border-t border-gray-100">

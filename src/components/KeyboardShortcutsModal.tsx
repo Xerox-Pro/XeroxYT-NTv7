@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -123,13 +124,13 @@ export default function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShor
                   </p>
                 </div>
               </div>
-              <button
+              <GlassControl
                 onClick={onClose}
                 className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
                 title="閉じる (Esc)"
               >
                 <X size={18} />
-              </button>
+              </GlassControl>
             </div>
 
             {/* 本文 (ショートカットグループ一覧) */}
@@ -177,12 +178,12 @@ export default function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShor
               <span>
                 <kbd className="px-1.5 py-0.5 bg-white border border-gray-300 rounded font-mono text-[10px] font-bold">Esc</kbd> キーで閉じる
               </span>
-              <button
+              <GlassControl
                 onClick={onClose}
                 className="px-4 py-1.5 bg-gray-900 hover:bg-black text-white font-medium rounded-lg text-xs transition-colors cursor-pointer"
               >
                 了解
-              </button>
+              </GlassControl>
             </div>
           </motion.div>
         </div>

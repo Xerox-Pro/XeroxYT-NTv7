@@ -1,3 +1,5 @@
+import { GlassSearch } from './liquid-glass/glass-search';
+import { GlassCard } from './liquid-glass/glass-card';
 import { GlassControl } from './GlassControl';
 import { useDeviceProfile } from '../lib/deviceProfile';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
@@ -416,57 +418,28 @@ export default function Navbar({
       {/* 中央: 検索バー + マイク */}
       <div className="navbar-search flex-1 max-w-[680px] mx-4 sm:mx-8 flex items-center justify-center gap-2 relative" ref={searchContainerRef}>
 <button className="mobile-search-back" aria-label="検索を閉じる" onClick={()=>{setIsSearchFocused(false);setMobileSearch(false);if(['/search','/results'].includes(location.pathname)){if(window.history.state?.idx>0)navigate(-1);else navigate('/');}}}><ArrowRight className="rotate-180" size={23}/></button>
-        <form onSubmit={handleSubmit} className="w-full flex items-center">
-          <div className="search-input-shell flex w-full bg-white rounded-full border border-gray-300 focus-within:border-gray-500 focus-within:shadow-inner shadow-xs transition-all duration-150">
-            <div className="flex-1 flex items-center pl-4 pr-1">
-              <input
-                ref={inputRef}
-                type="search"
-                enterKeyHint="search"
-                aria-label="検索"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setSelectedIndex(-1);
-                  if (!isSearchFocused) setIsSearchFocused(true);
-                }}
-                onPaste={handlePaste}
-                onFocus={() => setIsSearchFocused(true)}
-                onKeyDown={handleKeyDown}
-                placeholder="検索・リンクを貼り付け"
-                className="w-full bg-transparent py-2 outline-none text-gray-900 text-sm placeholder-gray-500 font-normal"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setSuggestions([]);
-                    setSelectedIndex(-1);
-                    setVideoPreview(null);
-                    setChannelPreview(null);
-                    inputRef.current?.focus();
-                  }}
-                  className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors shrink-0"
-                  title="クリア"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <GlassControl
-              type="submit"
-              className="search-submit px-6 border-l border-gray-300 bg-gray-50 hover:bg-gray-100 active:bg-gray-200 text-gray-700 flex items-center justify-center transition-colors shrink-0 rounded-r-full"
-              title={detectedLink ? (detectedLink.type === 'channel' ? 'チャンネルを開く' : '動画を再生') : '検索'}
-            >
-              <Search size={19} strokeWidth={2} />
-            </GlassControl>
-          </div>
+        <form onSubmit={handleSubmit} onKeyDownCapture={event=>{
+          if(event.target===inputRef.current && event.key==='Enter' && !event.nativeEvent.isComposing){
+            event.preventDefault();event.stopPropagation();event.currentTarget.requestSubmit();
+          }
+        }} className="w-full flex items-center">
+          <GlassSearch className="!w-full min-w-0" label="検索" placeholder="検索・リンクを貼り付け" layers={[]}
+            externalField={{value:query,input:{ref:inputRef,type:'search',onPaste:handlePaste,onFocus:()=>setIsSearchFocused(true),onKeyDown:handleKeyDown,'aria-expanded':isSearchFocused && !!(detectedLink || displayItems.length)}}}
+            onQueryChange={value=>{setQuery(value);setSelectedIndex(-1);setIsSearchFocused(true);}}/>
+          {query && <GlassControl type="button" aria-label="検索欄をクリア" className="ml-1 shrink-0 rounded-full p-2" onClick={()=>{
+            setQuery('');
+            setSuggestions([]);
+            setSelectedIndex(-1);
+            setVideoPreview(null);
+            setChannelPreview(null);
+            inputRef.current?.focus();
+          }}><X size={16}/></GlassControl>}
+          <GlassControl type="submit" aria-label="検索を実行" className="search-submit ml-1 shrink-0 rounded-full p-2"><Search size={19}/></GlassControl>
         </form>
 
         {/* 検索ドロップダウン (ホワイトテーマに調和した自然な動画プレビュー + 履歴 & 候補) */}
         {isSearchFocused && (detectedLink || displayItems.length > 0) && (
-          <div className="search-suggestions absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-[100] max-h-[440px] overflow-y-auto">
+          <GlassCard blur={2} className="search-suggestions absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-[100] max-h-[440px] overflow-y-auto">
             {/* 動画ID検知時: ホワイトテーマに合わせた自然な動画カード */}
             {detectedLink && (detectedLink.type === 'video' || detectedLink.type === 'short') && (
               <div 
@@ -640,7 +613,7 @@ export default function Navbar({
                 </div>
               );
             })}
-          </div>
+          </GlassCard>
         )}
 
         <motion.button

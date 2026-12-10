@@ -1,3 +1,4 @@
+import {GlassControl} from './GlassControl';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import VideoThumbnail from "./VideoThumbnail";
 import RecommendationDebug from "./RecommendationDebug";
@@ -49,7 +50,7 @@ export default function MyPage(props: Props) {
     else dialog.current?.close();
   }, [editing]);
   const history = props.history.slice(0, 12);
-  if(library)return <div className="playlist-workspace"><button type="button" className="my-back" onClick={()=>setLibrary(false)}><ArrowLeft size={18}/>マイページに戻る</button>{isValidElement<{initialPlaylistId?:string;initialCreate?:boolean}>(props.children)?cloneElement(props.children,{initialPlaylistId:activeList,initialCreate:createList,key:activeList}):props.children}</div>;
+  if(library)return <div className="playlist-workspace"><GlassControl type="button" className="my-back" onClick={()=>setLibrary(false)}><ArrowLeft size={18}/>マイページに戻る</GlassControl>{isValidElement<{initialPlaylistId?:string;initialCreate?:boolean}>(props.children)?cloneElement(props.children,{initialPlaylistId:activeList,initialCreate:createList,key:activeList}):props.children}</div>;
 
   return (
     <div className="my-page">
@@ -65,7 +66,7 @@ export default function MyPage(props: Props) {
         <div className="my-profile-text">
           <h1>{profile.name}</h1>
           <p>@{profile.username}</p>
-          <button
+          <GlassControl
             onClick={() => {
               setName(profile.name);
               setAvatar(profile.avatar);
@@ -75,9 +76,9 @@ export default function MyPage(props: Props) {
           >
             <Pencil size={14} />
             プロフィールを編集
-          </button>
+          </GlassControl>
         </div>
-        <button
+        <GlassControl
           className="my-settings"
           aria-label="アカウント設定"
           onClick={() => {
@@ -87,26 +88,26 @@ export default function MyPage(props: Props) {
           }}
         >
           <Settings size={22} />
-        </button>
+        </GlassControl>
       </section>
       {props.youtubeConnection}
       <LocalDataPanel />
       <div className="my-account-actions">
-        <button type="button" onClick={() => setDebugOpen(true)}>おすすめ分析（デバッグ）</button>
-        <button onClick={() => void account?.logout()}>
+        <GlassControl type="button" onClick={() => setDebugOpen(true)}>おすすめ分析（デバッグ）</GlassControl>
+        <GlassControl onClick={() => void account?.logout()}>
           <LogOut size={16} />
           アカウントを切り替える
-        </button>
+        </GlassControl>
       </div>
       {!library ? (
         <>
           <section className="my-section">
             <div className="my-section-heading">
               <h2>履歴</h2>
-              <button onClick={props.onNavigateToHistory}>
+              <GlassControl onClick={props.onNavigateToHistory}>
                 すべて表示
                 <ChevronRight size={16} />
-              </button>
+              </GlassControl>
             </div>
             {history.length ? (
               <div className="my-horizontal-list">
@@ -144,10 +145,10 @@ export default function MyPage(props: Props) {
           <section className="my-section">
             <div className="my-section-heading">
               <h2>再生リスト</h2>
-              <button onClick={() => {setCreateList(false);setLibrary(true);}}>
+              <GlassControl onClick={() => {setCreateList(false);setLibrary(true);}}>
                 すべて表示
                 <ChevronRight size={16} />
-              </button>
+              </GlassControl>
             </div>
             <div className="my-horizontal-list">
               {props.playlists.map((pl) => (
@@ -176,22 +177,22 @@ export default function MyPage(props: Props) {
               ))}
               {(props.youtubePlaylists||[]).map(pl=><button className="my-video-card my-playlist-card" key={'youtube:'+pl.id} onClick={()=>{setCreateList(false);setActiveList('youtube:playlist:'+pl.id);setLibrary(true);}}><div className="my-card-image">{(pl.thumbnail||pl.thumbnails)?<img src={pl.thumbnail||pl.thumbnails} alt="" loading="lazy"/>:<ListVideo size={32}/>}<span><ListVideo size={14}/>{pl.videoCount||''} 本の動画</span></div><h3>{pl.title}</h3><p>YouTubeの再生リスト</p></button>)}
               {youtubeLinked&&<button className="my-video-card my-playlist-card" onClick={()=>{setCreateList(false);setActiveList('youtube:liked');setLibrary(true);}}><div className="my-card-image"><ListVideo size={32}/></div><h3>高評価・後で見る</h3><p>YouTubeのライブラリ</p></button>}
-              <button
+              <GlassControl
                 className="my-create-playlist"
                 onClick={() => {setCreateList(true);setActiveList(undefined);setLibrary(true);}}
               >
                 <Plus size={25} />
                 <strong>再生リストを作成・管理</strong>
-              </button>
+              </GlassControl>
             </div>
           </section>
         </>
       ) : (
         <section className="my-library-editor">
-          <button className="my-back" onClick={() => setLibrary(false)}>
+          <GlassControl className="my-back" onClick={() => setLibrary(false)}>
             <ArrowLeft size={18} />
             マイページに戻る
-          </button>
+          </GlassControl>
           {isValidElement<{ initialPlaylistId?: string; initialCreate?: boolean }>(props.children)
             ? cloneElement(props.children, {
                 initialPlaylistId: activeList,
@@ -223,13 +224,13 @@ export default function MyPage(props: Props) {
         >
           <div className="sheet-heading">
             <h2>プロフィールを編集</h2>
-            <button
+            <GlassControl
               type="button"
               aria-label="閉じる"
               onClick={() => setEditing(false)}
             >
               <X />
-            </button>
+            </GlassControl>
           </div>
           <p>
             変更した名前とアイコンは、この端末・このブラウザーだけに保存されます。ログイン名は変わりません。
@@ -267,7 +268,7 @@ export default function MyPage(props: Props) {
           </label>
           {error && <p role="alert">{error}</p>}
           <div className="profile-dialog-actions">
-            <button
+            <GlassControl
               type="button"
               onClick={() => {
                 setName(profile.username);
@@ -275,8 +276,8 @@ export default function MyPage(props: Props) {
               }}
             >
               元に戻す
-            </button>
-            <button type="submit">保存</button>
+            </GlassControl>
+            <GlassControl type="submit">保存</GlassControl>
           </div>
         </form>
       </dialog>

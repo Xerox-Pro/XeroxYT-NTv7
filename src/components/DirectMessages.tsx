@@ -1,3 +1,4 @@
+import {GlassTabs} from './liquid-glass/glass-tabs';
 import {useRealtimeRefresh} from '../lib/accountRealtime';
 import {apiFetch} from '../lib/apiTransport.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -23,7 +24,9 @@ export default function DirectMessages({appealOnly=false}:{appealOnly?:boolean})
  return <section data-effect-controls className={'messages-page'+(selected?' conversation-open':'')+(appealOnly?' appeal-chat-page':'')} aria-label="DM">
  <MessagingProfile><div className="messages-layout">
  <aside className="messages-inbox"><header className="messages-inbox-heading"><div><p className="messages-eyebrow">PRIVATE MESSAGES</p><h1>メッセージ</h1></div><button aria-label="新しいメッセージ" title="新しいメッセージ" onClick={()=>{setCompose(v=>!v);setTab('direct');setSelected('');}}><SquarePen size={22}/></button></header>
- <div className="messages-tabs"><button aria-selected={tab==='direct'} onClick={()=>{setTab('direct');setReports(null);}}>個人DM</button>{!appealOnly&&<button aria-selected={tab==='groups'} onClick={()=>{setTab('groups');setSelected('groups');setReports(null);}}><Users size={15}/>グループ</button>}<button aria-selected={tab==='requests'} onClick={()=>{setTab('requests');setSelected('');setReports(null);}}>申請 {threads.filter(t=>t.status==='pending').length||''}</button></div>
+ <div className="overflow-x-auto"><GlassTabs aria-label="メッセージの種類" size="sm" value={tab}
+ options={[{value:'direct',label:'個人DM'},...(!appealOnly?[{value:'groups',label:'グループ'}]:[]),{value:'requests',label:'申請 '+(threads.filter(t=>t.status==='pending').length||'')}]}
+ onValueChange={value=>{setTab(value);setReports(null);if(value!=='direct')setSelected(value==='groups'?'groups':'');}}/></div>
  <div className="messages-search"><input aria-label="表示名で会話を絞り込む" value={search} onChange={e=>setSearch(e.target.value)} placeholder="会話を検索"/></div>
  {compose&&!appealOnly&&<form className="messages-compose" onSubmit={e=>{e.preventDefault();void action('/request',{target});setTarget('');}}><label htmlFor="dm-target">相手から教わったID</label><div><input id="dm-target" value={target} onChange={e=>setTarget(e.target.value)} maxLength={32} required autoComplete="off"/><button disabled={busy}>申請</button></div><small>承諾されるまで相手の情報は表示されません。</small></form>}
  <div className="messages-thread-list">{threads.filter(t=>(tab==='requests'?t.status==='pending':t.status!=='pending')&&t.label?.toLowerCase().includes(search.toLowerCase())).map(t=><button key={t.id} className={'messages-thread'+(selected===t.id&&tab==='direct'?' selected':'')} onClick={()=>select(t.id)}><span className="messages-avatar">{t.kind==='appeal'?<ShieldCheck size={22}/>:t.label?.slice(0,1)||'M'}</span><span><strong>{t.label}</strong>{admin&&t.applicantId&&<small className="messages-applicant">申請者ID：{t.applicantId}</small>}<small>{t.status==='pending'?'新しいメッセージ申請':t.status==='blocked'?'ブロック済み':t.kind==='appeal'?'管理者との相談':'会話を開く'}</small></span></button>)}{!threads.length&&<p className="messages-list-empty">会話はまだありません。<br/>右上から申請を送れます。</p>}</div>

@@ -1,3 +1,5 @@
+import HomeCardGroups from './components/HomeCardGroups';
+import { GlassControl } from './components/GlassControl';
 import { GlassButton } from './components/liquid-glass/glass-button';
 import Announcements from './components/Announcements';
 import {useDisplayPreferences} from './lib/displayPreferences';
@@ -26,7 +28,9 @@ import VideoCard from './components/VideoCard';
 import ShortsShelf, { ShortsContext, shortsQuery } from './components/ShortsShelf';
 import ShortsViewer from './components/ShortsViewer';
 import VideoSkeleton from './components/VideoSkeleton';
-import HomeSpotlight from './components/HomeSpotlight';
+import GlassHome from './components/GlassHome';
+import GlassFilters, {supportsGlassRefraction} from './components/GlassFilters';
+import './glass-layout.css';
 import {findResumePosition} from './lib/playbackPosition.mjs';
 import TopProgressBar from './components/TopProgressBar';
 import VideoPlayer from './components/VideoPlayer';
@@ -47,7 +51,7 @@ import DetectedSearchHeader from './components/DetectedSearchHeader';
 import SearchChannelCard from './components/SearchChannelCard';
 import { Video, ChannelSubscription, WatchHistoryItem, UserPlaylist, ShortVideo, UserInfo, SearchChannel } from './types';
 import { localAI } from './lib/intelligence';
-import { Loader2, AlertCircle, User, Home, Zap, PlaySquare, Folder, Menu } from 'lucide-react';
+import { Loader2, AlertCircle, User, Home, Zap, PlaySquare, Folder, Menu, LayoutGrid, List } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchJSON, parseYouTubeUrl } from './utils';
 
@@ -80,6 +84,13 @@ export default function MainApp() {
   const [selectedCategory, setSelectedCategory] = useState('すべて');
   const [homeShorts,setHomeShorts] = useState<{category:string;videos:Video[]}>({category:'',videos:[]});
   const [videos, setVideos] = useState<Video[]>([]);
+  const [feedList, setFeedList] = useState(() => {
+    try { return localStorage.getItem('xerox_home_feed_view') === 'list'; } catch { return false; }
+  });
+  function changeFeedView(list: boolean) {
+    setFeedList(list);
+    try { localStorage.setItem('xerox_home_feed_view', list ? 'list' : 'grid'); } catch {}
+  }
   const [featuredVideoId, setFeaturedVideoId] = useState<string>();
   const [currentVideoId, setCurrentVideoId] = useState<string | null>(null);
   const [currentPlaylistId, setCurrentPlaylistId] = useState<string | null>(null);
@@ -1037,6 +1048,17 @@ export default function MainApp() {
 
   const showSpotlight = view === 'home' && selectedCategory === 'すべて';
   const featured = showSpotlight && featuredVideoId ? resultVideos.find(video => video.videoId === featuredVideoId && !video.playlistId) : undefined;
+  const feedCards = resultVideos.filter(video => video !== featured).map(video => ({video, size:'normal'}));
+  if (view === 'home' && !feedList) {
+    for (let index = 0; index + 2 < feedCards.length; index += 6) {
+      const row = feedCards.slice(index, index + 3);
+      const feature = row.find(({video}) => !video.playlistId && (!video.type || video.type === 'video'));
+      if (!feature) continue;
+      const wide = {...feature, size:'large'};
+      const neighbors = row.filter(card => card !== feature).map(card => ({...card, size:'small'}));
+      feedCards.splice(index, 3, ...(index % 12 ? [...neighbors, wide] : [wide, ...neighbors]));
+    }
+  }
   const resumePosition = showSpotlight ? findResumePosition(watchHistory.map(item => item.videoId)) : undefined;
   const resumeItem = resumePosition && watchHistory.find(item => item.videoId === resumePosition.id);
   const resume = resumePosition && resumeItem ? {
@@ -1077,12 +1099,14 @@ export default function MainApp() {
     }}/>;
 
   return (
-    <div className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' && !displayPrefs.hideShorts ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
+    <div data-layout="glass" data-view={view} data-refraction={supportsGlassRefraction || undefined} className={`${view === 'search' ? 'is-search-page ' : ''}${view === 'shorts' && !displayPrefs.hideShorts ? 'is-shorts-page ' : ''}min-h-screen bg-white text-gray-900 flex flex-col font-sans antialiased selection:bg-red-100 selection:text-red-800`}>
+      {supportsGlassRefraction && <GlassFilters/>}
       {youtubeActionError&&<div role="alert" className="youtube-action-toast">{youtubeActionError}<button onClick={()=>setYoutubeActionError('')}>閉じる</button></div>}
       {openingMix&&<div role="status" aria-live="polite" className="youtube-action-toast"><span className="inline-block h-4 w-4 shrink-0 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" aria-hidden="true"/><span>ミックスリストを読み込み中…<span className="block max-w-64 truncate text-white/70">{openingMix}</span></span></div>}
       <TopProgressBar isLoading={loading || loadingMore || !!openingMix} />
       {/* ナビゲーションバー: 常に上部に固定しつつ、コンテンツと被らないようにする */}
-      <div className="w-full shrink-0 sticky top-0 z-50 bg-white">
+      <div className="app-header-wrap w-full shrink-0 sticky top-0 z-50 bg-white">
+        <span className="liquid-glass header-glass" aria-hidden="true"/>
         <Navbar
           onSearch={handleSearch}
           googleLinked={!!userInfo}
@@ -1093,7 +1117,7 @@ export default function MainApp() {
         />
       </div>
 
-      <div className="flex flex-1 relative items-start">
+      <div className="cinema-workspace flex flex-1 relative items-start">
         {/* メインコンテンツビュー */}
         <main
           className="flex-1 transition-all duration-200 min-w-0"
@@ -1146,8 +1170,8 @@ export default function MainApp() {
                 />
               )}
 
-          {showSpotlight && <HomeSpotlight recommended={featured} resume={resume} loading={loading}
-            onPlay={video => { if (video.videoId) void handleVideoSelect(video.videoId, video); }}/>}
+          {showSpotlight && <GlassHome featured={featured} resume={resume} history={watchHistory}
+            videos={resultVideos} loading={loading} reduceMotion={displayPrefs.reduceMotion} onPlay={handleVideoSelect}/>}
           {/* ビュー分岐 */}
           {view === 'video' ? null : view === 'shorts' && displayPrefs.hideShorts ? (
             <div className="p-8 text-center"><p>ショートは表示設定で非表示になっています。</p><Link className="underline" to="/settings">設定を変更する</Link></div>
@@ -1302,10 +1326,16 @@ export default function MainApp() {
               />}
 
               {view==='search'&&phoneLayout&&mobileSearchFilter!=='ショート'&&resultVideos.length===0&&searchChannels.length===0&&<p className="mobile-search-empty">この条件に一致する動画はありません。</p>}
-              {/* 動画リスト */}
-              <div className="mobile-video-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-                {resultVideos.filter(video => video !== featured).map((video, idx) => (
-                  <React.Fragment key={`${video.videoId}-${idx}`}><div className="relative group">
+              {view === 'home' && feedCards.length > 0 && <div className="feed-toolbar">
+                <h2 className="cinema-feed-title">{selectedCategory === 'すべて' ? 'おすすめの動画' : selectedCategory}</h2>
+                <div role="group" aria-label="おすすめの表示形式">
+                  <GlassControl type="button" aria-label="カード表示" aria-pressed={!feedList} onClick={() => changeFeedView(false)}><LayoutGrid size={17}/></GlassControl>
+                  <GlassControl type="button" aria-label="リスト表示" aria-pressed={feedList} onClick={() => changeFeedView(true)}><List size={19}/></GlassControl>
+                </div>
+              </div>}
+              <div data-home-cards={view === 'home' && !feedList || undefined} data-feed-list={view === 'home' && feedList || undefined} className="mobile-video-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+                <HomeCardGroups sizes={feedCards.map(card => card.size)} cards={feedCards.map(({video,size}, idx) => (
+                  <React.Fragment key={`${video.videoId}-${idx}`}><div className="relative group" data-feed-entry data-card-size={size}>
                     <VideoCard
                       video={video}
                       preferMaxResolution={view === 'home'}
@@ -1326,7 +1356,7 @@ export default function MainApp() {
                   {!displayPrefs.hideShorts && view==='home' && (idx+1)%12===0 && homeShorts.category===selectedCategory && homeShorts.videos.length>Math.floor((idx+1)/12)*8 && <div className="col-span-full"><ShortsShelf context={{source:'home',q:selectedCategory==='すべて'?undefined:selectedCategory}} providedVideos={homeShorts.videos} offset={Math.floor((idx+1)/12)*8} onSelect={handleShortSelect}/></div>}
                   </React.Fragment>
 
-                ))}
+                ))} />
               </div>
 
               {/* 検索結果が動画もチャンネルもない場合 */}

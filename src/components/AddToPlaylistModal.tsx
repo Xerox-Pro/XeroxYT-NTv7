@@ -1,3 +1,6 @@
+import { GlassInput } from './liquid-glass/glass-input';
+import { Checkbox } from './liquid-glass/controls/Checkbox';
+import { GlassControl } from './GlassControl';
 import {fetchJSON} from '../utils';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import React, { useState } from 'react';
@@ -44,18 +47,18 @@ export default function AddToPlaylistModal({
         className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-gray-100 flex flex-col gap-4 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {linked&&youtubePlaylists.length>0&&<section><h3 className="text-sm font-bold">YouTubeに保存</h3>{youtubePlaylists.map(list=><button type="button" key={list.id} disabled={!!remoteBusy||remoteSaved.includes(list.id)} className="flex w-full justify-between py-2 text-left text-sm" onClick={async()=>{setRemoteBusy(list.id);setRemoteError('');try{await fetchJSON('/api/user/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'playlistAdd',playlistId:list.id,videoIds:[video.videoId]})});setRemoteSaved(previous=>[...previous,list.id]);}catch(error:any){setRemoteError(error.message);}finally{setRemoteBusy('');}}}>{list.title}<span>{remoteSaved.includes(list.id)?'追加済み':'追加'}</span></button>)}{remoteError&&<p role="alert" className="text-xs text-red-700">{remoteError}</p>}</section>}
+        {linked&&youtubePlaylists.length>0&&<section><h3 className="text-sm font-bold">YouTubeに保存</h3>{youtubePlaylists.map(list=><GlassControl type="button" key={list.id} disabled={!!remoteBusy||remoteSaved.includes(list.id)} className="flex w-full justify-between py-2 text-left text-sm" onClick={async()=>{setRemoteBusy(list.id);setRemoteError('');try{await fetchJSON('/api/user/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'playlistAdd',playlistId:list.id,videoIds:[video.videoId]})});setRemoteSaved(previous=>[...previous,list.id]);}catch(error:any){setRemoteError(error.message);}finally{setRemoteBusy('');}}}>{list.title}<span>{remoteSaved.includes(list.id)?'追加済み':'追加'}</span></GlassControl>)}{remoteError&&<p role="alert" className="text-xs text-red-700">{remoteError}</p>}</section>}
         <div className="flex items-center justify-between pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2 text-gray-900 font-bold text-base">
             <Music size={18} className="text-red-600" />
             <span>再生リストに保存</span>
           </div>
-          <button
+          <GlassControl
             onClick={onClose}
             className="p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
           >
             <X size={18} />
-          </button>
+          </GlassControl>
         </div>
 
         {/* 対象動画の簡単なプレビュー */}
@@ -79,7 +82,7 @@ export default function AddToPlaylistModal({
             playlists.map((pl) => {
               const inPlaylist = pl.videos.some((v) => v.videoId === video.videoId);
               return (
-                <button
+                <GlassControl
                   key={pl.id}
                   onClick={() => onToggleVideoInPlaylist(pl.id, video)}
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 ${
@@ -94,7 +97,7 @@ export default function AddToPlaylistModal({
                   }`}>
                     {inPlaylist && <Check size={14} />}
                   </div>
-                </button>
+                </GlassControl>
               );
             })
           )}
@@ -102,49 +105,49 @@ export default function AddToPlaylistModal({
 
         {/* 新規プレイリスト作成フォーム/ボタン */}
         {!isCreating ? (
-          <button
+          <GlassControl
             onClick={() => setIsCreating(true)}
             className="w-full py-2.5 px-3 rounded-xl border border-dashed border-gray-300 text-gray-700 hover:text-black hover:border-gray-400 hover:bg-gray-50 text-xs font-bold flex items-center justify-center gap-2 transition-all duration-200"
           >
             <FolderPlus size={16} />
             <span>新しい再生リストを作成</span>
-          </button>
+          </GlassControl>
         ) : (
           <form onSubmit={handleCreate} className="flex flex-col gap-2 pt-2 border-t border-gray-100">
-            {linked&&<label className="flex gap-2 py-2 text-xs"><input type="checkbox" checked={createGoogle} onChange={event=>setCreateGoogle(event.target.checked)}/>YouTubeに作成する</label>}
+            {linked&&<Checkbox label="YouTubeに作成する" checked={createGoogle} onChange={setCreateGoogle}/>}
             {remoteError&&<p role="alert" className="text-xs text-red-700">{remoteError}</p>}
-            <input
+            <GlassInput clearLabel="消去"
               type="text"
               placeholder="再生リストのタイトル (必須)"
               value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
+              onValueChange={setNewTitle}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs text-gray-900 focus:outline-none focus:border-black"
               autoFocus
               required
             />
-            <input
+            <GlassInput clearLabel="消去"
               type="text"
               placeholder="説明 (端末内リスト・任意)"
               disabled={createGoogle}
               value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
+              onValueChange={setNewDesc}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs text-gray-900 focus:outline-none focus:border-black"
             />
             <div className="flex items-center justify-end gap-2 mt-1">
-              <button
+              <GlassControl
                 type="button"
                 onClick={() => setIsCreating(false)}
                 className="px-3 py-1.5 text-xs text-gray-600 font-bold hover:text-gray-900 transition-colors"
               >
                 キャンセル
-              </button>
-              <button
+              </GlassControl>
+              <GlassControl
                 type="submit"
                 disabled={!newTitle.trim()||!!remoteBusy}
                 className="px-4 py-1.5 bg-black text-white text-xs font-bold rounded-lg hover:bg-gray-800 disabled:opacity-40 transition-colors"
               >
                 作成して追加
-              </button>
+              </GlassControl>
             </div>
           </form>
         )}

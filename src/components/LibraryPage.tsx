@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import YouTubePersonalLibrary from './YouTubePersonalLibrary';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import PlaylistDetail from './PlaylistDetail';
@@ -189,7 +190,7 @@ export default function LibraryPage({
   if(remoteView&&youtubeLinked)return <section className="playlist-overview"><YouTubePersonalLibrary onBack={()=>{setRemoteView('');setDetailOpen(false);}} key={remoteView} initialKind={remoteView} initialTitle={youtubePlaylists.find(pl=>'playlist:'+pl.id===remoteView)?.title||''} onVideoSelect={(id,video)=>onVideoSelect(id,video)} onPlaylistPlay={(id,title,videos,start,shuffle)=>onStartPlaylistPlay({id:'youtube-'+id,title,videos,createdAt:0,updatedAt:0},shuffle,start)}/></section>;
   if(!isCreating&&!isImporting){
     if(detailOpen&&selectedPlaylist)return <PlaylistDetail playlist={selectedPlaylist} onBack={()=>setDetailOpen(false)} onPlay={onStartPlaylistPlay} onUpdate={onUpdatePlaylistInfo} onRemove={onRemoveVideoFromPlaylist} onMove={onReorderPlaylistVideo} onDelete={onDeletePlaylist} onDedupe={handleRemoveDuplicates}/>;
-    return <section className="playlist-overview"><header><h1>再生リスト</h1><div><button type="button" onClick={()=>setIsImporting(true)}><Download size={18}/>取り込む</button><button type="button" onClick={()=>setIsCreating(true)}><Plus size={18}/>新規作成</button></div></header><div className="playlist-overview-grid">{playlists.map(playlist=><button type="button" key={playlist.id} className="playlist-overview-card" onClick={()=>{setSelectedPlaylistId(playlist.id);setDetailOpen(true);}}><div className="playlist-overview-cover">{playlist.videos[0]?<VideoThumbnail videoId={playlist.videos[0].videoId} fallback={playlist.videos[0].videoThumbnails?.[0]?.url} sizes="(max-width:640px) 48vw, 320px"/>:<ListVideo size={36}/>}<span><ListVideo size={15}/>{playlist.videos.length} 本の動画</span></div><strong>{playlist.title}</strong><small>非公開 · 再生リスト</small></button>)}</div>{!playlists.length&&<p className="playlist-empty">再生リストを作って、お気に入りの動画を保存できます。</p>}{youtubePlaylists.length>0&&<section className="playlist-auth-section"><h2>YouTubeの再生リスト</h2><div className="playlist-overview-grid">{youtubePlaylists.map(pl=><button type="button" className="playlist-overview-card" key={pl.id} onClick={()=>setRemoteView('playlist:'+pl.id)}><div className="playlist-overview-cover">{pl.thumbnails&&<img src={pl.thumbnails} alt="" className="w-full h-full object-cover"/>}<span><ListVideo size={15}/>{pl.videoCount} 本</span></div><strong>{pl.title}</strong><small>YouTube · 開く</small></button>)}</div></section>}{youtubeLinked&&<div className="youtube-feed-tabs"><button onClick={()=>setRemoteView('playlists')}>YouTubeの再生リストをすべて表示</button><button onClick={()=>setRemoteView('liked')}>高評価</button><button onClick={()=>setRemoteView('watch-later')}>後で見る</button><button onClick={()=>setRemoteView('history')}>YouTubeの履歴</button></div>}</section>;
+    return <section className="playlist-overview"><header><h1>再生リスト</h1><div><GlassControl type="button" onClick={()=>setIsImporting(true)}><Download size={18}/>取り込む</GlassControl><GlassControl type="button" onClick={()=>setIsCreating(true)}><Plus size={18}/>新規作成</GlassControl></div></header><div className="playlist-overview-grid">{playlists.map(playlist=><GlassControl type="button" key={playlist.id} className="playlist-overview-card" onClick={()=>{setSelectedPlaylistId(playlist.id);setDetailOpen(true);}}><div className="playlist-overview-cover">{playlist.videos[0]?<VideoThumbnail videoId={playlist.videos[0].videoId} fallback={playlist.videos[0].videoThumbnails?.[0]?.url} sizes="(max-width:640px) 48vw, 320px"/>:<ListVideo size={36}/>}<span><ListVideo size={15}/>{playlist.videos.length} 本の動画</span></div><strong>{playlist.title}</strong><small>非公開 · 再生リスト</small></GlassControl>)}</div>{!playlists.length&&<p className="playlist-empty">再生リストを作って、お気に入りの動画を保存できます。</p>}{youtubePlaylists.length>0&&<section className="playlist-auth-section"><h2>YouTubeの再生リスト</h2><div className="playlist-overview-grid">{youtubePlaylists.map(pl=><GlassControl type="button" className="playlist-overview-card" key={pl.id} onClick={()=>setRemoteView('playlist:'+pl.id)}><div className="playlist-overview-cover">{pl.thumbnails&&<img src={pl.thumbnails} alt="" className="w-full h-full object-cover"/>}<span><ListVideo size={15}/>{pl.videoCount} 本</span></div><strong>{pl.title}</strong><small>YouTube · 開く</small></GlassControl>)}</div></section>}{youtubeLinked&&<div className="youtube-feed-tabs"><GlassControl onClick={()=>setRemoteView('playlists')}>YouTubeの再生リストをすべて表示</GlassControl><GlassControl onClick={()=>setRemoteView('liked')}>高評価</GlassControl><GlassControl onClick={()=>setRemoteView('watch-later')}>後で見る</GlassControl><GlassControl onClick={()=>setRemoteView('history')}>YouTubeの履歴</GlassControl></div>}</section>;
   }
 
   return (
@@ -208,22 +209,22 @@ export default function LibraryPage({
 
         <div className="flex items-center gap-2">
           {/* YouTube プレイリスト インポートボタン */}
-          <button
+          <GlassControl
             onClick={() => { setIsImporting(true); setIsCreating(false); }}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-900 text-xs font-bold transition-all duration-200"
           >
             <Download size={15} className="text-red-600" />
             <span>YouTubeから取り込む</span>
-          </button>
+          </GlassControl>
 
           {/* 新規プレイリスト作成 */}
-          <button
+          <GlassControl
             onClick={() => { setIsCreating(true); setIsImporting(false); }}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black hover:bg-gray-800 text-white text-xs font-bold transition-all duration-200 shadow-2xs active:scale-95"
           >
             <FolderPlus size={15} />
             <span>新規作成</span>
-          </button>
+          </GlassControl>
         </div>
       </div>
 
@@ -235,9 +236,9 @@ export default function LibraryPage({
               <Download size={16} className="text-red-600" />
               <span>YouTube プレイリスト URL インポート</span>
             </h3>
-            <button onClick={() => setIsImporting(false)} className="text-gray-400 hover:text-gray-700">
+            <GlassControl onClick={() => setIsImporting(false)} className="text-gray-400 hover:text-gray-700">
               <X size={16} />
-            </button>
+            </GlassControl>
           </div>
           <p className="text-xs text-gray-600 mb-4 leading-relaxed">
             YouTubeのプレイリストURL（例: <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 font-mono">https://www.youtube.com/playlist?list=PL...</code>）を貼り付けると、すべての動画を一括で取り込んで自分のリストに保存できます。
@@ -257,21 +258,21 @@ export default function LibraryPage({
               <p className="text-xs text-red-600 font-bold">{importError}</p>
             )}
             <div className="flex items-center justify-end gap-2 mt-1">
-              <button
+              <GlassControl
                 type="button"
                 onClick={() => setIsImporting(false)}
                 className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900"
               >
                 キャンセル
-              </button>
-              <button
+              </GlassControl>
+              <GlassControl
                 type="submit"
                 disabled={importLoading || !importUrl.trim()}
                 className="px-5 py-2 bg-red-600 text-white text-xs font-bold rounded-xl hover:bg-red-700 disabled:opacity-50 transition-all flex items-center gap-1.5"
               >
                 {importLoading && <RefreshCw size={14} className="animate-spin" />}
                 <span>{importLoading ? '読み込み中...' : 'インポート開始'}</span>
-              </button>
+              </GlassControl>
             </div>
           </form>
         </div>
@@ -285,9 +286,9 @@ export default function LibraryPage({
               <Plus size={16} />
               <span>新しい再生リストの作成</span>
             </h3>
-            <button onClick={() => setIsCreating(false)} className="text-gray-400 hover:text-gray-700">
+            <GlassControl onClick={() => setIsCreating(false)} className="text-gray-400 hover:text-gray-700">
               <X size={16} />
-            </button>
+            </GlassControl>
           </div>
           <form onSubmit={handleCreateSubmit} className="flex flex-col gap-3">
             <input
@@ -307,19 +308,19 @@ export default function LibraryPage({
               className="px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-medium focus:outline-none focus:border-black text-gray-900"
             />
             <div className="flex items-center justify-end gap-2 mt-2">
-              <button
+              <GlassControl
                 type="button"
                 onClick={() => setIsCreating(false)}
                 className="px-4 py-2 text-xs font-bold text-gray-600 hover:text-gray-900"
               >
                 キャンセル
-              </button>
-              <button
+              </GlassControl>
+              <GlassControl
                 type="submit"
                 className="px-5 py-2 bg-black text-white text-xs font-bold rounded-xl hover:bg-gray-800"
               >
                 作成する
-              </button>
+              </GlassControl>
             </div>
           </form>
         </div>
@@ -333,12 +334,12 @@ export default function LibraryPage({
               <Clock size={18} className="text-gray-700" />
               <span>最近視聴した動画</span>
             </h2>
-            <button
+            <GlassControl
               onClick={onNavigateToHistory}
               className="text-xs font-bold text-red-600 hover:text-red-700 hover:underline"
             >
               すべて見る ({history.length})
-            </button>
+            </GlassControl>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
@@ -437,7 +438,7 @@ export default function LibraryPage({
                             <h2 className="text-xl font-extrabold text-gray-900 tracking-tight truncate">
                               {selectedPlaylist.title}
                             </h2>
-                            <button
+                            <GlassControl
                               onClick={() => {
                                 setEditTitle(selectedPlaylist.title);
                                 setEditDesc(selectedPlaylist.description || '');
@@ -447,7 +448,7 @@ export default function LibraryPage({
                               title="タイトルと説明を編集"
                             >
                               <Edit3 size={15} />
-                            </button>
+                            </GlassControl>
                           </div>
                           {selectedPlaylist.description && (
                             <p className="text-xs text-gray-600 mt-1">{selectedPlaylist.description}</p>
@@ -473,59 +474,59 @@ export default function LibraryPage({
                             placeholder="説明"
                           />
                           <div className="flex items-center gap-2 mt-1">
-                            <button
+                            <GlassControl
                               onClick={handleSaveEdit}
                               className="px-3 py-1 bg-black text-white text-xs font-bold rounded-lg"
                             >
                               保存
-                            </button>
-                            <button
+                            </GlassControl>
+                            <GlassControl
                               onClick={() => setIsEditingInfo(false)}
                               className="px-3 py-1 text-xs text-gray-600 hover:text-gray-900"
                             >
                               キャンセル
-                            </button>
+                            </GlassControl>
                           </div>
                         </div>
                       )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
+                      <GlassControl
                         onClick={() => onStartPlaylistPlay(selectedPlaylist, false)}
                         disabled={selectedPlaylist.videos.length === 0}
                         className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all shadow-2xs disabled:opacity-40"
                       >
                         <Play size={15} className="fill-white" />
                         <span>連続再生</span>
-                      </button>
+                      </GlassControl>
 
-                      <button
+                      <GlassControl
                         onClick={() => onStartPlaylistPlay(selectedPlaylist, true)}
                         disabled={selectedPlaylist.videos.length === 0}
                         className="px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all shadow-2xs disabled:opacity-40"
                       >
                         <Shuffle size={15} />
                         <span>シャッフル</span>
-                      </button>
+                      </GlassControl>
 
-                      <button
+                      <GlassControl
                         onClick={handleCopyShareLink}
                         className="p-2.5 text-gray-600 hover:text-gray-900 hover:bg-gray-200/80 rounded-xl transition-colors bg-white border border-gray-200"
                         title="共有リンクをコピー"
                       >
                         {copiedLink ? <Check size={16} className="text-green-600" /> : <Link2 size={16} />}
-                      </button>
+                      </GlassControl>
 
-                      <button
+                      <GlassControl
                         onClick={handleRemoveDuplicates}
                         className="p-2.5 text-gray-600 hover:text-gray-900 hover:bg-gray-200/80 rounded-xl transition-colors bg-white border border-gray-200"
                         title="重複動画を自動整理"
                       >
                         <FilePlus size={16} />
-                      </button>
+                      </GlassControl>
 
-                      <button
+                      <GlassControl
                         onClick={() => {
                           if (confirm(`再生リスト「${selectedPlaylist.title}」を削除しますか？`)) {
                             onDeletePlaylist(selectedPlaylist.id);
@@ -536,7 +537,7 @@ export default function LibraryPage({
                         title="再生リストを削除"
                       >
                         <Trash2 size={16} />
-                      </button>
+                      </GlassControl>
                     </div>
                   </div>
 
@@ -584,29 +585,29 @@ export default function LibraryPage({
 
                           {/* コントロール */}
                           <div className="flex items-center gap-1 shrink-0 ml-2">
-                            <button
+                            <GlassControl
                               onClick={() => onReorderPlaylistVideo(selectedPlaylist.id, idx, idx - 1)}
                               disabled={idx === 0}
                               className="p-1.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-20 transition-colors"
                               title="上へ移動"
                             >
                               <MoveUp size={14} />
-                            </button>
-                            <button
+                            </GlassControl>
+                            <GlassControl
                               onClick={() => onReorderPlaylistVideo(selectedPlaylist.id, idx, idx + 1)}
                               disabled={idx === selectedPlaylist.videos.length - 1}
                               className="p-1.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-20 transition-colors"
                               title="下へ移動"
                             >
                               <MoveDown size={14} />
-                            </button>
-                            <button
+                            </GlassControl>
+                            <GlassControl
                               onClick={() => onRemoveVideoFromPlaylist(selectedPlaylist.id, video.videoId!)}
                               className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                               title="リストから削除"
                             >
                               <Trash2 size={14} />
-                            </button>
+                            </GlassControl>
                           </div>
                         </div>
                       ))}

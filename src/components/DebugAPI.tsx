@@ -1,3 +1,4 @@
+import {GlassControl} from './GlassControl';
 import React, { useState } from 'react';
 import { Search, Info, Play, Loader2 } from 'lucide-react';
 import { fetchJSON } from '../utils';
@@ -70,12 +71,12 @@ export default function DebugAPI() {
             placeholder="Search query..."
             className="w-full p-2 border rounded mb-2 text-sm"
           />
-          <button 
+          <GlassControl
             onClick={handleSearch}
             className="w-full bg-blue-600 text-white py-2 rounded text-sm font-bold hover:bg-blue-700 transition-colors"
           >
             Search
-          </button>
+          </GlassControl>
         </div>
 
         <div className="p-4 border rounded-xl shadow-sm bg-gray-50">
@@ -89,22 +90,22 @@ export default function DebugAPI() {
             placeholder="Video ID..."
             className="w-full p-2 border rounded mb-2 text-sm"
           />
-          <button 
+          <GlassControl
             onClick={handleGetVideo}
             className="w-full bg-green-600 text-white py-2 rounded text-sm font-bold hover:bg-green-700 transition-colors"
           >
             Get Info
-          </button>
+          </GlassControl>
         </div>
 
         <div className="p-4 border rounded-xl shadow-sm bg-gray-50 flex flex-col justify-between">
           <h2 className="font-bold mb-2">System Health</h2>
-          <button 
+          <GlassControl
             onClick={handleGetHealth}
             className="w-full bg-gray-800 text-white py-2 rounded text-sm font-bold hover:bg-black transition-colors"
           >
             Check Health
-          </button>
+          </GlassControl>
         </div>
       </div>
 

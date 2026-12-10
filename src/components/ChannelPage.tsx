@@ -1,3 +1,5 @@
+import { GlassTabs } from './liquid-glass/glass-tabs';
+import { GlassButton } from './liquid-glass/glass-button';
 import ChannelLoading from './ChannelLoading';
 import VideoSkeleton from './VideoSkeleton';
 import ShortsSkeleton from './ShortsSkeleton';
@@ -292,7 +294,7 @@ export default function ChannelPage({
     <div className="channel-page min-w-0 flex-1 max-w-[1600px] w-full mx-auto pb-16 bg-white text-gray-900 min-h-[calc(100vh-3.5rem)] select-none">
       {/* 1. チャンネルバナー */}
       {channelData.banner ? (
-        <div className="w-full h-32 sm:h-48 md:h-60 overflow-hidden bg-gray-100 relative">
+        <div className="channel-banner w-full h-32 sm:h-48 md:h-60 overflow-hidden bg-gray-100 relative">
           <img
             src={channelData.banner}
             alt={`${channelData.title} Banner`}
@@ -300,11 +302,11 @@ export default function ChannelPage({
           />
         </div>
       ) : (
-        <div className="w-full h-28 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-300 border-b border-gray-200"></div>
+        <div className="channel-banner empty-banner w-full h-28 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-300 border-b border-gray-200"></div>
       )}
 
       {/* 2. チャンネル情報ヘッダー */}
-      <div className="px-4 md:px-12 py-6 border-b border-gray-100 bg-white">
+      <div className="channel-identity px-4 md:px-12 py-6 border-b border-gray-100 bg-white">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
           <Avatar
             src={channelData.avatar}
@@ -334,8 +336,7 @@ export default function ChannelPage({
               </p>
             )}
 
-            <motion.button
-              whileTap={{ scale: 0.94 }}
+            <GlassButton material="tinted" pull={false}
               onClick={handleSubClick}
               className={`px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-200 flex items-center gap-2 shadow-2xs ${
                 isSubscribed
@@ -351,36 +352,17 @@ export default function ChannelPage({
               ) : (
                 <span>チャンネル登録</span>
               )}
-            </motion.button>
+            </GlassButton>
           </div>
         </div>
       </div>
 
       {/* 3. タブナビゲーション */}
-      <div className="px-4 md:px-12 border-b border-gray-200 bg-white sticky top-14 z-20">
+      <div className="channel-navigation px-4 md:px-12 border-b border-gray-200 bg-white sticky top-14 z-20">
         <div className="channel-tab-scroll min-w-0 w-full flex items-center gap-6 md:gap-8 overflow-x-auto no-scrollbar">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <Link
-                key={tab.id}
-                to={`/channel/${channelData.id || channelId}${tab.id === 'home' ? '' : `/${tab.id}`}`}
-                className={`py-3.5 text-sm sm:text-base font-bold relative transition-colors duration-200 whitespace-nowrap flex items-center gap-1.5 ${
-                  isActive ? 'text-gray-900' : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                {isActive && (
-                  <motion.div 
-                    layoutId="channelTabIndicator"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-gray-900 rounded-full"
-                    transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                  />
-                )}
-              </Link>
-            );
-          })}
+          <GlassTabs className="shrink-0" aria-label="チャンネルのページ" value={activeTab}
+            options={tabs.map(tab=>({value:tab.id,label:tab.label,icon:tab.icon}))}
+            onValueChange={id=>navigate(`/channel/${channelData.id || channelId}${id==='home'?'':'/'+id}`)}/>
           <form onSubmit={submitChannelSearch} role="search" className="flex items-center shrink-0 gap-2 py-2">
             <label htmlFor="channel-search" className="sr-only">チャンネル内を検索</label>
             <input id="channel-search" type="search" maxLength={100} value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="チャンネル内を検索" className="w-40 sm:w-52 rounded-full bg-gray-100 px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-gray-400" />
@@ -534,32 +516,8 @@ export default function ChannelPage({
         {activeTab === 'videos' && (
           <div>
             <div className="flex items-center justify-between mb-6 pb-2 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleSortChange('latest')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    videoSort === 'latest' ? 'bg-black text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  最新順
-                </button>
-                <button
-                  onClick={() => handleSortChange('popular')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    videoSort === 'popular' ? 'bg-black text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  人気順
-                </button>
-                <button
-                  onClick={() => handleSortChange('oldest')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    videoSort === 'oldest' ? 'bg-black text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  古い順
-                </button>
-              </div>
+              <GlassTabs aria-label="動画の並べ替え" size="sm" value={videoSort} onValueChange={handleSortChange}
+                options={[{value:'latest',label:'最新順'},{value:'popular',label:'人気順'},{value:'oldest',label:'古い順'}]}/>
               <span className="text-xs text-gray-500 font-medium">
                 {videoList.length} 本の動画
               </span>

@@ -1,3 +1,4 @@
+import { GlassControl } from './GlassControl';
 import ChannelLoading from './ChannelLoading';
 import {useYouTubeLinked} from '../lib/youtubeConnection';
 import {sortSubscriptions} from '../lib/subscriptionOrder.mjs';
@@ -138,25 +139,25 @@ export default function SubscriptionsFeed({
       <div className="subscription-header">
         <div className="subscription-channels">
           <div className="subscription-channel-scroll no-scrollbar">
-            {subscriptions.map(sub=><button type="button" key={sub.id} className={`subscription-avatar ${selectedChannelId===sub.id?'selected':''}`} onClick={()=>setSelectedChannelId(sub.id)} aria-pressed={selectedChannelId===sub.id}><Avatar src={sub.avatar} name={sub.title} channelId={sub.id} className="w-16 h-16 text-xl"/><span>{sub.title}</span></button>)}
+            {subscriptions.map(sub=><GlassControl type="button" key={sub.id} className={`subscription-avatar ${selectedChannelId===sub.id?'selected':''}`} onClick={()=>setSelectedChannelId(sub.id)} aria-pressed={selectedChannelId===sub.id}><Avatar src={sub.avatar} name={sub.title} channelId={sub.id} className="w-16 h-16 text-xl"/><span>{sub.title}</span></GlassControl>)}
           </div>
-          <button type="button" className="subscription-all" onClick={()=>{setSelectedChannelId('all');setManage(true);}}>すべて</button>
+          <GlassControl type="button" className="subscription-all" onClick={()=>{setSelectedChannelId('all');setManage(true);}}>すべて</GlassControl>
         </div>
-        {selectedChannelId!=='all'&&<button type="button" className="subscription-reset" onClick={()=>setSelectedChannelId('all')}>すべてのチャンネルに戻る</button>}
-        <div className="subscription-filter-scroll no-scrollbar" aria-label="登録チャンネルの表示フィルター">{['すべて','今日','動画','ショート','ライブ'].map(type=><button type="button" key={type} aria-pressed={typeFilter===type} onClick={()=>setTypeFilter(type)}>{type}</button>)}</div>
+        {selectedChannelId!=='all'&&<GlassControl type="button" className="subscription-reset" onClick={()=>setSelectedChannelId('all')}>すべてのチャンネルに戻る</GlassControl>}
+        <div className="subscription-filter-scroll no-scrollbar" aria-label="登録チャンネルの表示フィルター">{['すべて','今日','動画','ショート','ライブ'].map(type=><GlassControl type="button" key={type} aria-pressed={typeFilter===type} onClick={()=>setTypeFilter(type)}>{type}</GlassControl>)}</div>
       </div>
-      {manage&&<div className="subscription-manage-backdrop" onClick={()=>setManage(false)}><section role="dialog" aria-modal="true" aria-label="登録チャンネルの一覧" onClick={e=>e.stopPropagation()}><header><strong>登録チャンネル</strong><button type="button" onClick={()=>setManage(false)}>閉じる</button></header>{subscriptions.map(sub=><div key={sub.id}><button type="button" onClick={()=>{setManage(false);onSelectChannel(sub.id);}}><Avatar src={sub.avatar} name={sub.title} channelId={sub.id} className="w-10 h-10 text-sm"/><span>{sub.title}</span></button><button type="button" onClick={()=>onToggleSubscribe(sub)}>登録解除</button></div>)}</section></div>}
+      {manage&&<div className="subscription-manage-backdrop" onClick={()=>setManage(false)}><section role="dialog" aria-modal="true" aria-label="登録チャンネルの一覧" onClick={e=>e.stopPropagation()}><header><strong>登録チャンネル</strong><GlassControl type="button" onClick={()=>setManage(false)}>閉じる</GlassControl></header>{subscriptions.map(sub=><div key={sub.id}><GlassControl type="button" onClick={()=>{setManage(false);onSelectChannel(sub.id);}}><Avatar src={sub.avatar} name={sub.title} channelId={sub.id} className="w-10 h-10 text-sm"/><span>{sub.title}</span></GlassControl><GlassControl type="button" onClick={()=>onToggleSubscribe(sub)}>登録解除</GlassControl></div>)}</section></div>}
 
       {/* 最新動画グリッド */}
       {loading ? (
         <VideoSkeleton gridClassName="subscription-video-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-5 gap-y-8"/>
       ) : error ? (<CompactError error={error} onRetry={()=>fetchFeed(1,false)}/>) : visibleVideos.length === 0 && !(typeFilter==='すべて'&&shortVideos.length) ? (
         <div className="text-center py-20 text-gray-500">
-          <p className="text-sm font-medium">この条件で表示できる動画がありません。</p>{hasMore&&<button type="button" className="mt-4 text-blue-600" onClick={loadMore}>続きを確認</button>}
+          <p className="text-sm font-medium">この条件で表示できる動画がありません。</p>{hasMore&&<GlassControl type="button" className="mt-4 text-blue-600" onClick={loadMore}>続きを確認</GlassControl>}
         </div>
       ) : (
         <>
-          {typeFilter==='すべて'&&shortVideos.length>0&&<section className="subscription-shorts"><h2>ショート</h2><div className="shorts-shelf-scroll">{shortVideos.map(video=><button type="button" key={video.videoId} className="shorts-cover" onClick={()=>onVideoSelect(video.videoId,video)}><div className="aspect-[9/16] rounded-xl overflow-hidden relative"><VideoThumbnail videoId={video.videoId} fallback={video.videoThumbnails?.[0]?.url} sizes="220px"/><span>{video.title}</span></div></button>)}</div></section>}
+          {typeFilter==='すべて'&&shortVideos.length>0&&<section className="subscription-shorts"><h2>ショート</h2><div className="shorts-shelf-scroll">{shortVideos.map(video=><GlassControl type="button" key={video.videoId} className="shorts-cover" onClick={()=>onVideoSelect(video.videoId,video)}><div className="aspect-[9/16] rounded-xl overflow-hidden relative"><VideoThumbnail videoId={video.videoId} fallback={video.videoThumbnails?.[0]?.url} sizes="220px"/><span>{video.title}</span></div></GlassControl>)}</div></section>}
           <div className="subscription-video-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-5 gap-y-8">
             {visibleVideos.map((video, idx) => (
               <div key={`${video.videoId}-${idx}`} className="relative group">
@@ -166,7 +167,7 @@ export default function SubscriptionsFeed({
                   onSelectChannel={onSelectChannel}
                 />
                 {onOpenAddToPlaylist && (
-                  <button
+                  <GlassControl
                     onClick={(e) => {
                       e.stopPropagation();
                       onOpenAddToPlaylist(video);
@@ -175,7 +176,7 @@ export default function SubscriptionsFeed({
                     title="プレイリストに追加"
                   >
                     + 保存
-                  </button>
+                  </GlassControl>
                 )}
               </div>
             ))}

@@ -569,18 +569,35 @@ export function GlassSearch({
               </button>
             )}
             <div ref={room2} className="relative h-full min-w-0 flex-1">
-              <CommandInput
-                aria-label={label}
-                // Command is an inline list, open at all times to itself: the field says what the glass shows.
-                render={<input {...externalField?.input} aria-expanded={externalField?.input['aria-expanded'] ?? open} />}
-                placeholder={placeholder}
-                onKeyDown={externalField?.input.onKeyDown ?? onKeyDown}
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="search"
-                className="relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent"
-              />
+              {externalField ? (
+                <input
+                  aria-label={label}
+                  placeholder={placeholder}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
+                  {...externalField.input}
+                  value={query}
+                  onChange={event => {
+                    type(event.currentTarget.value)
+                    externalField.input.onChange?.(event)
+                  }}
+                  className="relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent"
+                />
+              ) : (
+                <CommandInput
+                  aria-label={label}
+                  render={<input aria-expanded={open} />}
+                  placeholder={placeholder}
+                  onKeyDown={onKeyDown}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
+                  className="relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent"
+                />
+              )}
               {/* The placeholder, drawn here: still while it fits, flowing without end (two copies, sliding by one) while it does not. */}
               {placeholder && (
                 <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre text-current/50" style={flow && !query ? FLOW_MASK : undefined}>
@@ -635,14 +652,14 @@ export function GlassSearch({
                 ))}
               </div>
             )}
-            <CommandList className={`max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain outline-none ${open && rows.length ? 'p-1.5' : ''}`}>
+            {!externalField && <CommandList className={`max-h-[min(20rem,60vh)] overflow-y-auto overscroll-contain outline-none ${open && rows.length ? 'p-1.5' : ''}`}>
               {open &&
                 rows.map((row) => (
                   <CommandItem key={row.key} value={row.key} label={row.item.label} disabled={row.item.disabled} data-glass-item="" className={rowClass}>
                     {line(row, shown.root)}
                   </CommandItem>
                 ))}
-            </CommandList>
+            </CommandList>}
             {/* Shut over: the same rows as a picture, out of the keyboard's and the reader's way. */}
             {leaving && shown.rows.length > 0 && (
               <div aria-hidden className="max-h-[min(20rem,60vh)] overflow-hidden p-1.5">

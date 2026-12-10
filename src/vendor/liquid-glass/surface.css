@@ -1,0 +1,53 @@
+/*! MIT – liquid-glass contributors. Static surface rules from
+ * https://github.com/dpawlikowski/liquid-glass/blob/0e98505ee4964e63faf2c269ba49c3a18c635355/src/core/liquid-glass.css
+ * See LICENSE-css.txt. Library variables are configured by glass-layout.css. */
+.liquid-glass {
+  /* `isolation` prevents the ::after mix-blend from bleeding out */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--lg-radius);
+
+  /* Surface sheen — a subtle gradient that shifts with --lg-sheen-angle */
+  background: linear-gradient(
+    var(--lg-sheen-angle),
+    rgb(var(--lg-tint) / 0.38),
+    rgb(var(--lg-tint) / 0.12) 38%,
+    rgb(var(--lg-tint) / 0.2)
+  );
+
+  border: 1px solid rgb(255 255 255 / var(--lg-border-opacity));
+  box-shadow: var(--lg-shadow), inset 0 1px 0 rgb(255 255 255 / 0.42);
+
+  /* Backdrop blur + saturation produce the frosted-glass base */
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+          backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+}
+
+/* Shared pseudo-element base */
+.liquid-glass::before,
+.liquid-glass::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* z: -1 — white tint that softens the blurred content beneath */
+.liquid-glass::before {
+  z-index: -1;
+  background: rgb(var(--lg-tint) / var(--lg-opacity));
+}
+
+/* z: 3 — chromatic edge highlights rendered via mix-blend: screen so they
+   brighten the glass without obscuring content */
+.liquid-glass::after {
+  z-index: 3;
+  box-shadow:
+    inset  1px 0 var(--lg-edge-red),
+    inset -1px 0 var(--lg-edge-cyan),
+    inset  0  1px rgb(255 255 255 / 0.52),
+    inset  0 -18px 32px rgb(255 255 255 / 0.08);
+  mix-blend-mode: screen;
+}
