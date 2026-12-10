@@ -33,6 +33,18 @@ async function resolveStreams(id, origin, signal) {
   return Response.json(streams, {headers});
 }
 
+async function resolveFromProviders(id, origins, signal) {
+  for (const origin of origins) {
+    try {
+      const response = await resolveStreams(id, origin, signal);
+      if (response.status !== 502) return response;
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  return failure(502, 'Stream provider unavailable');
+}
+
 async function serveTrack(request, query, origin) {
   const url = mediaUrl(query.get('url'), origin);
   const kind = query.get('kind');
@@ -83,7 +95,8 @@ export function handleMediaRequest(request, env = {}) {
   try {
     const provider = new URL(env.MEDIA_STREAM_API_ORIGIN || defaultOrigin);
     if (provider.protocol !== 'https:' || provider.username || provider.password || provider.port) throw new Error('Invalid provider');
-    const action = match ? resolveStreams(match[1], provider.origin, request.signal) : serveTrack(request, url.searchParams, provider.origin);
+    const origins = env.MEDIA_STREAM_API_ORIGIN ? [provider.origin] : providerOrigins;
+    const action = match ? resolveFromProviders(match[1], origins, request.signal) : serveTrack(request, url.searchParams, provider.origin);
     return action.catch(error => {
       console.warn('Media provider request failed', error?.name || 'Error', error?.cause?.code || '');
       return failure(502, 'Media provider unavailable');

@@ -255,9 +255,7 @@ export default function VideoPlayer({
 
   // 動画を開いた時・再読み込み時に毎回 video_config.json から params を取得してプレイヤーURLを構築
   const getEduPlayerUrl = async (id: string, playlist?: string): Promise<string> => {
-    const url = (window as any).__XEROX_GAS_ASSETS__
-      ? await getDeviceEmbedUrl(id)
-      : 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id);
+    const url = await getDeviceEmbedUrl(id);
     const apiUrl = new URL(url);
     apiUrl.searchParams.set('cc_load_policy','0');
     apiUrl.searchParams.set('autoplay', '1');
