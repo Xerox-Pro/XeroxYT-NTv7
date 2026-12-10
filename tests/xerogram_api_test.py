@@ -4,6 +4,7 @@ import base64
 from io import BytesIO
 from PIL import Image
 import os
+import struct
 import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -567,6 +568,56 @@ class XerogramTest(unittest.TestCase):
         cl.highlight_create.assert_called_once_with("Weekend", ["77_11"])
         cl.highlight_add_stories.assert_called_once_with("78", ["79_11"])
         cl.highlight_remove_stories.assert_called_once_with("78", ["79_11"])
+
+    def test_video_upload_routes_share_mp4_validation_and_clean_up_files(self):
+        from instagrapi.extractors import extract_direct_message
+
+        def box(kind, payload):
+            return struct.pack(">I4s", len(payload) + 8, kind) + payload
+
+        duration = box(b"mvhd", bytes(12) + struct.pack(">II", 1000, 5000))
+        dimensions = box(b"tkhd", bytes(76) + struct.pack(">II", 320 << 16, 180 << 16))
+        handler = box(b"mdia", box(b"hdlr", bytes(8) + b"vide"))
+        video = box(b"ftyp", b"isom" + bytes(12)) + box(b"moov", duration + box(b"trak", dimensions + handler))
+        cover = BytesIO()
+        Image.new("RGB", (16, 16)).save(cover, "JPEG")
+        fields = {"video": base64.b64encode(video).decode(), "cover": base64.b64encode(cover.getvalue()).decode()}
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        temporary_paths = []
+
+        def inspect_file(path):
+            temporary_paths.append(path)
+            self.assertEqual(path.read_bytes(), video)
+
+        def publish(path, caption, thumbnail):
+            inspect_file(path)
+            self.assertEqual(caption, "Test video")
+            temporary_paths.append(thumbnail)
+            with Image.open(thumbnail) as image:
+                self.assertEqual((image.format, image.size), ("JPEG", (16, 16)))
+            return {"id": "77_11", "pk": "77"}
+
+        def send(path, thread_ids):
+            inspect_file(path)
+            self.assertEqual(thread_ids, [44])
+            return extract_direct_message({"item_id": "8", "user_id": "11", "timestamp": 1720000000000000})
+
+        cl.video_upload.side_effect = publish
+        cl.clip_upload.side_effect = publish
+        cl.video_upload_to_story.side_effect = publish
+        cl.direct_send_video.side_effect = send
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            for op in ("upload_video", "upload_reel", "upload_story_video"):
+                with self.subTest(op=op):
+                    response = self.post(op, slot="a", text="Test video", **fields)
+                    self.assertEqual(response.json["id"], "77_11")
+            response = self.post("send_video", slot="a", id="44", video=fields["video"])
+            self.assertEqual(response.json["id"], "8")
+        for method in (cl.video_upload, cl.clip_upload, cl.video_upload_to_story, cl.direct_send_video):
+            method.assert_called_once()
+        self.assertEqual(len(temporary_paths), 7)
+        self.assertTrue(all(not path.exists() for path in temporary_paths))
 
     def test_video_upload_rejects_unrecognized_file_before_upload(self):
         self.cookie()
