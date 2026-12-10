@@ -177,6 +177,25 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("change_avatar", slot="a", photos=[payload, payload]).status_code, 400)
         cl.account_change_picture.assert_called_once()
 
+    def test_highlight_cover_uses_one_normalized_image_and_the_selected_id(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        image = BytesIO()
+        Image.new("RGBA", (24, 24)).save(image, "PNG")
+        photo = base64.b64encode(image.getvalue()).decode()
+
+        def change_cover(highlight_id, path):
+            self.assertEqual(highlight_id, "44")
+            with Image.open(path) as cover:
+                self.assertEqual((cover.format, cover.mode), ("JPEG", "RGB"))
+            return SimpleNamespace(pk=highlight_id)
+
+        cl.highlight_change_cover.side_effect = change_cover
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("change_highlight_cover", slot="a", id="44", photos=[photo]).json, {"ok": True})
+            self.assertEqual(self.post("change_highlight_cover", slot="a", id="44", photos=[photo, photo]).status_code, 400)
+        cl.highlight_change_cover.assert_called_once()
+
     def test_liked_feed_uses_its_own_collection_and_cursor(self):
         self.cookie()
         cl = Mock(spec=x.Client)

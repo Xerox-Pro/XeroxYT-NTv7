@@ -97,6 +97,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [relationship, setRelationship] = useState<boolean>();
   const [photos, setPhotos] = useState(false);
+  const [coverUpdated, setCoverUpdated] = useState(false);
   const [postPlace, setPostPlace] = useState<Place | null>(null);
   const [placeResults, setPlaceResults] = useState<Place[] | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
@@ -113,6 +114,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const excluded = Array.isArray(args.excluded) ? args.excluded : [];
   const thread = screen.op === 'thread';
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
+  const ownHighlight = screen.op === 'highlight' && !!args.own;
+  const singlePhoto = ownProfile || ownHighlight;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
   const cacheable = !['stories', 'story', 'story_by_id', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets'].includes(screen.op);
@@ -261,10 +264,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     const hasAudio = thread && files.some(file => /\.m4a$/i.test(file.name) || ['audio/mp4', 'audio/x-m4a'].includes(file.type));
     const hasVideo = files.some(file => file.type === 'video/mp4');
     const count = screen.op === 'feed' && !hasVideo ? 6 : 1;
-    if ((ownProfile && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > ((hasVideo || hasAudio) ? 2_700_000 : 3_000_000)) {
+    if ((singlePhoto && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > ((hasVideo || hasAudio) ? 2_700_000 : 3_000_000)) {
       setError(hasAudio ? '音声は1本、2.7 MBまで選べます。' : hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
-    if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
+    if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : ownHighlight ? 'ハイライトのカバーを変更しますか？' : thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
     try {
       const payload = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -272,6 +275,13 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         reader.onerror = () => reject(new Error('ファイルを読み込めませんでした。'));
         reader.readAsDataURL(file);
       })));
+      if (ownHighlight) {
+        await action('change_highlight_cover', {id:args.id, photos:payload}, () => {
+          setPhotos(false);
+          setCoverUpdated(true);
+        });
+        return;
+      }
       if(ownProfile) {
         await action<{user: Person}>('change_avatar',{photos:payload},result=>{
           setPhotos(false);
@@ -711,6 +721,11 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       <button className="xg-shortcut" type="submit">検索</button>
     </form>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
+    {ownHighlight && <button className="xg-shortcut" onClick={() => {
+      setCoverUpdated(false);
+      setPhotos(value => !value);
+    }}>ハイライトのカバーを変更</button>}
+    {coverUpdated && <p className="xg-shortcut" role="status">カバーを変更しました。</p>}
     {screen.op==='highlights' && !!args.story && <button className="xg-shortcut" disabled={sending} onClick={() => {
       const title=window.prompt('新しいハイライトの名前');
       if(title?.trim())void action<{id:string; title:string}>('create_highlight',{title,story:args.story},
@@ -830,8 +845,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {!thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>{busy ? '読み込み中…' : '続きを表示'}</button>}
     </div>
     {photos && <form className="xg-compose" onSubmit={upload}>
-      <input name="photos" type="file" accept={ownProfile ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
-      {!thread && !ownProfile && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
+      <input name="photos" type="file" accept={singlePhoto ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : ownHighlight ? 'カバー写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
+      {!thread && !singlePhoto && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
       {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
         <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>
         <button type="button" disabled={sending} onClick={() => { setPostPlace(null); setPlaceResults(null); }}>場所タグを外す</button>
@@ -839,7 +854,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         setPostPlace(place);
         resetPlaceSearch();
       }))}
-      <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
+      <div><button type="submit" disabled={sending}>{singlePhoto ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
       {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画・音声を添付</button>}
