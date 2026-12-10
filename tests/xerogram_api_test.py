@@ -255,6 +255,13 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_media_deduplicates_account_tags_across_carousel_images(self):
+        first = {"user": {"pk": "22", "username": "first"}}
+        second = {"user": {"pk": "33", "username": "second"}}
+        item = {"id": "77_11", "usertags": [first],
+                "resources": [{"usertags": [first, second]}, {"usertags": [second]}]}
+        self.assertEqual([user["username"] for user in x.media(item)["taggedPeople"]], ["first", "second"])
+
     def test_media_exposes_only_the_location_tag_name_and_id(self):
         item = {"id": "77_11", "location": {
             "pk": 42, "name": "Sample location", "address": "Fixture address", "lat": 1.23, "lng": 4.56,

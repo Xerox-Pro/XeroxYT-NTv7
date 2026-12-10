@@ -249,11 +249,19 @@ def media(item):
     place = None
     if isinstance(location, dict) and location.get("pk") and location.get("name"):
         place = {"id": str(location["pk"]), "title": location["name"]}
-    return {"place": place, "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
+    tagged_people = {}
+    resources = item.get("resources") or []
+    for entry in [item, *resources]:
+        for tag in entry.get("usertags") or []:
+            if isinstance(tag, dict) and tag.get("user"):
+                tagged = person(tag["user"])
+                if tagged["id"] and tagged["username"]:
+                    tagged_people.setdefault(tagged["id"], tagged)
+    return {"place": place, "taggedPeople": list(tagged_people.values()), "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
             "caption": item.get("caption_text"), "user": person(item["user"]) if item.get("user") else None,
             "image": media_url(item.get("thumbnail_url")), "video": media_url(item.get("video_url")),
             "items": [{"image": media_url(x.get("thumbnail_url")), "video": media_url(x.get("video_url"))}
-                      for x in item.get("resources") or []],
+                      for x in resources],
             "likes": item.get("like_count"), "liked": item.get("has_liked"), "saved": item.get("viewer_has_saved"),
             "expires": item.get("expiring_at"), "product": item.get("product_type")}
 

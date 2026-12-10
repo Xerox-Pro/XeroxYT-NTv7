@@ -288,6 +288,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         if (post.place) show('place', post.place.title, post.place.id);
       }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}
       {post.caption && <p>{post.caption}</p>}
+      {!!post.taggedPeople?.length && <details className="xg-post-tags">
+        <summary>タグ付けされた人 {post.taggedPeople.length}人</summary>
+        <div className="xg-actions">{post.taggedPeople.map(person => (
+          <button key={person.id} className="xg-person" onClick={() => show('profile', '@' + person.username, person.id)}>
+            <Avatar person={person}/>@{person.username}
+          </button>
+        ))}</div>
+      </details>}
       <div className="xg-actions">
         {isStory ? <>
           {screen.op === 'story' && <button onClick={() => open({
