@@ -39,6 +39,30 @@ function Media({ asset, auto = false, label = 'メディア', onRefresh }: { ass
   return null;
 }
 
+async function videoThumbnail(file: File) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('動画を開けませんでした。')), 8000);
+      video.onloadeddata = () => { clearTimeout(timer); resolve(); };
+      video.onerror = () => { clearTimeout(timer); reject(new Error('動画を読み込めませんでした。')); };
+      video.preload = 'auto';
+      video.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.78).split(',')[1];
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
 function Avatar({ person }: { person?: Person }) {
   return person?.avatar ? <img className="xg-avatar" src={person.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" /> :
     <span className="xg-avatar xg-avatar-placeholder"><UserRound size={17} /></span>;
@@ -192,21 +216,26 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const files = values.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0);
-    if (files.length > (screen.op === 'feed' ? 6 : 1) || files.reduce((size, file) => size + file.size, 0) > 3_000_000) {
-      setError('写真は合計3 MBまで選べます。'); return;
+    const hasVideo = files.some(file => file.type === 'video/mp4');
+    const count = screen.op === 'feed' && !hasVideo ? 6 : 1;
+    if (files.length > count || files.reduce((size, file) => size + file.size, 0) > (hasVideo ? 2_700_000 : 3_000_000)) {
+      setError(hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
-    if (sending || !files.length || !window.confirm(thread ? 'この写真を送信しますか？' : 'Instagramに公開しますか？')) return;
+    if (sending || !files.length || !window.confirm(thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
     try {
-      const images = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
+      const payload = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(new Error('写真を読み込めませんでした。'));
+        reader.onerror = () => reject(new Error('ファイルを読み込めませんでした。'));
         reader.readAsDataURL(file);
       })));
-      const op = thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
-      await action<Message | Post>(op, { photos: images, text: values.get('caption') || '', id: args.id }, result => {
+      const op = hasVideo
+        ? thread ? 'send_video' : screen.op === 'stories' ? 'upload_story_video' : screen.op === 'reels' ? 'upload_reel' : 'upload_video'
+        : thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
+      const uploadData = hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
+      await action<Message | Post>(op, { ...uploadData, text: values.get('caption') || '', id: args.id }, result => {
         setPhotos(false);
-        if (op === 'upload_story') void load();
+        if (screen.op === 'stories') void load();
         else updateItems(items => [result, ...items.filter(item => (item as Message | Post).id !== result.id)]);
       });
     } catch (error) { setError(describe(error)); }
@@ -224,14 +253,21 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       <div className="xg-actions">
         {isStory ? <>
           {screen.op === 'story' && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
-          <button disabled={sending} onClick={() => void action('story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: true })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>
-          {post.user?.id === account.user.id && <button onClick={() => show('story_viewers', '閲覧者', post.pk)}>閲覧者</button>}
+          <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>
+          {post.user?.id === account.user.id && <>
+            <button onClick={() => show('story_viewers', '閲覧者', post.pk)}>閲覧者</button>
+            <button onClick={() => show('story_likers', 'ストーリーのいいね', post.pk)}>いいね一覧</button>
+            <button disabled={sending} onClick={() => {
+              if (window.confirm('このストーリーを削除しますか？')) void action('delete_story', {id: post.pk}, () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
+            }}>削除</button>
+          </>}
         </> : <>
           <button disabled={sending} aria-pressed={!!liked} onClick={() => void action(liked ? 'unlike' : 'like', { id: post.id }, () => {
             setLikes(previous => ({ ...previous, [post.id]: !liked }));
             updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), liked: !liked } : item));
           })}>{liked ? '♥ いいね済み' : '♡ いいね'}</button>
-          <button onClick={() => show('comments', 'コメント', post.id)}>コメント</button>
+          <button onClick={() => open({op:'comments', label:'コメント', args:{id:post.id, ownPost:post.user?.id===account.user.id}})}>コメント</button>
+          <button onClick={() => show('post_likers', 'いいね一覧', post.id)}>いいね一覧</button>
           <button disabled={sending} aria-pressed={!!(saved[post.id] ?? (post.saved || screen.op === 'saved'))} onClick={() => {
             const value = saved[post.id] ?? (post.saved || screen.op === 'saved');
             void action(value ? 'unsave' : 'save', { id: post.id }, () => {
@@ -241,6 +277,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
             });
           }}>{(saved[post.id] ?? (post.saved || screen.op === 'saved')) ? '保存済み' : '保存'}</button>
           {post.user?.id === account.user.id && <>
+            <button disabled={sending} onClick={() => void action('pin_post', {id:post.pk})}>固定</button>
+            <button disabled={sending} onClick={() => void action('unpin_post', {id:post.pk})}>固定解除</button>
             <button disabled={sending} onClick={() => {
               const text = window.prompt('キャプションを編集', post.caption || '');
               if (text !== null) void action('edit_post', { id: post.id, text }, () => updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), caption: text } : item)));
@@ -308,13 +346,48 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     });
     if (['comments', 'notes', 'notifications'].includes(screen.op)) return rows.map(item => {
       const row = item as TextRow;
-      return <article className="xg-text-row" key={row.id}>{row.user && <button className="xg-person" onClick={() => profile(row.user)}><Avatar person={row.user}/>@{row.user.username}</button>}<p>{row.text}</p></article>;
+      const remove = () => updateItems(items => items.filter(item => (item as TextRow).id !== row.id));
+      return <article className="xg-text-row" key={row.id}>
+        {row.user && <button className="xg-person" onClick={() => profile(row.user)}><Avatar person={row.user}/>@{row.user.username}</button>}
+        <p>{row.text}</p>
+        {screen.op === 'comments' && <div className="xg-actions">
+          <button disabled={sending} aria-pressed={!!row.liked} onClick={() => void action(row.liked ? 'comment_unlike' : 'comment_like', {id:row.id},
+            () => updateItems(items => (items as TextRow[]).map(item => item.id === row.id ? {...item, liked:!row.liked, likes:Math.max(0,(row.likes || 0)+(row.liked?-1:1))} : item))
+          )}>{row.liked ? '♥' : '♡'} {row.likes || ''}</button>
+          {!!args.ownPost && <>
+            <button disabled={sending} onClick={() => void action('pin_comment', {id:args.id, comment:row.id})}>固定</button>
+            <button disabled={sending} onClick={() => void action('unpin_comment', {id:args.id, comment:row.id})}>固定解除</button>
+          </>}
+          {(!!args.ownPost || row.user?.id === account.user.id) && <button disabled={sending} onClick={() => {
+            if (window.confirm('このコメントを削除しますか？')) void action('delete_comment', {id:args.id, comment:row.id}, remove);
+          }}>削除</button>}
+        </div>}
+        {screen.op==='notes' && row.user?.id===account.user.id && <button className="xg-shortcut" disabled={sending} onClick={() => {
+          if (window.confirm('このノートを削除しますか？')) void action('delete_note', {id:row.id}, remove);
+        }}>削除</button>}
+      </article>;
+    });
+    if (screen.op === 'collections') return rows.map(item => {
+      const collection = item as {id:string; title:string; count:number};
+      return <button className="xg-row" key={collection.id} onClick={() => show('collection',collection.title,collection.id)}>
+        {collection.title} <small>{collection.count} 件</small>
+      </button>;
+    });
+    if (screen.op === 'follow_requests') return rows.map(item => {
+      const person = item as Person;
+      const decide = (operation: 'approve_follow' | 'decline_follow') => void action(operation,{id:person.id},
+        () => updateItems(items => items.filter(item => (item as Person).id !== person.id)));
+      return <article className="xg-text-row" key={person.id}>
+        <button className="xg-person" onClick={() => profile(person)}><Avatar person={person}/>@{person.username}</button>
+        <div className="xg-actions"><button disabled={sending} onClick={() => decide('approve_follow')}>承認</button>
+          <button disabled={sending} onClick={() => decide('decline_follow')}>削除</button></div>
+      </article>;
     });
     if (screen.op === 'highlights') return rows.map(item => {
       const row = item as {id: string; title: string};
       return <button className="xg-row" key={row.id} onClick={() => show('highlight', row.title, row.id)}>{row.title}</button>;
     });
-    if (['suggestions', 'followers', 'following', 'stories', 'story_viewers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
+    if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
       const person = item as Person;
       if (group && screen.op === 'search') {
         const checked = members.some(member => member.id === person.id);
@@ -352,8 +425,20 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         if (title !== null) void action<{id: string}>('start_chat', {users:members.map(member => member.id), title}, result => show('thread', title || 'グループ', result.id));
       }}>選択した {members.length} 人でグループ作成</button>}
     </>}
-    {['feed', 'stories'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? '写真のストーリーを投稿' : '写真を投稿'}</button>}
+    {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button></div>}
+    {thread && <div className="xg-actions">
+      <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
+      <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>
+      <button disabled={sending} onClick={() => void action('mark_thread_unread', {id:args.id}, back)}>未読にする</button>
+      <button disabled={sending} onClick={() => {
+        const title=window.prompt('会話名',page?.title || screen.label);
+        if(title?.trim())void action('rename_thread', {id:args.id,title}, () => void load());
+      }}>会話名を変更</button>
+      <button disabled={sending} onClick={() => {
+        if(window.confirm('受信箱からこの会話を非表示にしますか？'))void action('hide_thread', {id:args.id}, back);
+      }}>非表示</button>
+    </div>}
     <div ref={scroll} className={'xg-scroll' + (screen.op === 'reels' ? ' xg-reels' : '')}>
       {screen.op === 'feed' && storyPeople.length > 0 && <div className="xg-story-strip" aria-label="ストーリー">
         {storyPeople.slice(0, 12).map(person => <button key={person.id} onClick={() => show('story', '@' + person.username, person.id)}><span><Avatar person={person}/></span><small>{person.username}</small></button>)}
@@ -365,9 +450,17 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           <button onClick={() => show('followers', 'フォロワー', page.user.id)}>フォロワー {page.user.followers}</button>
           <button onClick={() => show('following', 'フォロー中', page.user.id)}>フォロー中 {page.user.following}</button>
           <button onClick={() => show('highlights', 'ハイライト', page.user.id)}>ハイライト</button>
+          <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
           {account.user.id === page.user.id ? <>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
+            <button onClick={() => open({op:'collections', label:'コレクション'})}>コレクション</button>
+            <button onClick={() => open({op:'follow_requests', label:'フォローリクエスト'})}>フォローリクエスト</button>
             <button onClick={() => open({ op: 'notifications', label: '通知' })}>通知</button>
+            <button disabled={sending} onClick={() => {
+              const makePrivate=!page.user.private;
+              if (window.confirm(makePrivate?'Instagramアカウントを非公開にしますか？':'Instagramアカウントを公開しますか？'))
+                void action(makePrivate?'account_private':'account_public', {}, () => void load());
+            }}>{page.user.private?'公開にする':'非公開にする'}</button>
             <button disabled={sending} onClick={() => {
               const name = window.prompt('表示名', page.user.name || '');
               if (!name?.trim()) return;
@@ -382,6 +475,11 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
               const follows = relationship ?? page.user.follows;
               void action(follows ? 'unfollow' : 'follow', { id: page.user.id }, () => setRelationship(!follows));
             }}>{(relationship ?? page.user.follows) ? 'フォロー解除' : 'フォロー'}</button>
+            <button disabled={sending} onClick={() => {
+              const blocked=page.user.blocked;
+              if (window.confirm(blocked?'このアカウントのブロックを解除しますか？':'このアカウントをブロックしますか？'))
+                void action(blocked?'unblock_user':'block_user', {id:page.user.id}, () => void load());
+            }}>{page.user.blocked?'ブロック解除':'ブロック'}</button>
             <button disabled={sending} onClick={() => show('new_chat', '@' + page.user.username, page.user.id)}>メッセージ</button>
             <button disabled={sending} onClick={() => void action('close_add', { id: page.user.id }, () => setError('親しい友達に追加しました。'))}>親しい友達に追加</button>
             <button disabled={sending} onClick={() => void action('close_remove', { id: page.user.id }, () => setError('親しい友達から削除しました。'))}>親しい友達から削除</button>
@@ -394,12 +492,12 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {!thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>{busy ? '読み込み中…' : '続きを表示'}</button>}
     </div>
     {photos && <form className="xg-compose" onSubmit={upload}>
-      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple={screen.op === 'feed'} required aria-label="写真を選択"/>
+      <input name="photos" type="file" accept={screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label="写真または動画を選択"/>
       {!thread && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
-      <div><button type="submit" disabled={sending}>{thread ? '写真を送信' : '写真を投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
+      <div><button type="submit" disabled={sending}>{thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
-      {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真を添付</button>}
+      {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画を添付</button>}
       {reply && <div><span>返信先 {reply.text || '添付メディア'}</span> <button type="button" onClick={() => setReply(null)}>解除</button></div>}
       <label className="xg-composer-row"><input value={draft} onChange={event => setDraft(event.target.value)} aria-label="本文"
         placeholder={thread || newChat ? 'メッセージを入力' : screen.op === 'notes' ? 'ノートを入力' : 'コメントを入力'}
@@ -516,11 +614,16 @@ export default function Xerogram() {
           {index === 0 && <div className="xg-picker-desktop"><AppPicker current="xerogram" /></div>}
         </div>)}
       </nav>
+      {account && <button type="button" className="xg-rail-account" onClick={() => {
+        setSettings(false); setStack([{op:'profile', label:'マイページ', args:{id:account.user.id}}]);
+      }}>
+        <Avatar person={account.user}/><span>@{account.user.username}</span>
+      </button>}
       <button type="button" className="xg-settings-button" onClick={() => setSettings(!settings)} aria-label="設定"><Settings size={20}/><span>設定</span></button>
     </aside>
     <main className="xg-main" data-screen={screen.op}>
       <header className="xg-mobile">
-        <strong>Xerogram</strong><AppPicker current="xerogram"/><button onClick={() => setSettings(!settings)} aria-label="設定"><Settings size={19}/></button>
+        <strong><AppIcon/>Xerogram</strong><AppPicker current="xerogram"/><button onClick={() => setSettings(!settings)} aria-label="設定"><Settings size={19}/></button>
       </header>
       {error && <p className="xg-error xg-global-error" role="alert">{error}</p>}
       {busy && !account && !connecting && <div className="xg-skeleton" role="status" aria-label="接続確認中" />}
@@ -541,9 +644,8 @@ export default function Xerogram() {
           {storageStatus && <p role="status">{storageStatus}</p>}
           <button disabled={busy} onClick={() => void logout()}>Instagramからログアウト</button>
         </>}
-      </div> : (connecting || (!account && !busy)) ? <form className="xg-panel xg-login" onSubmit={login}>
-        <AppIcon/><h2>Instagramに接続</h2>
-        <p>Xerogramで利用するInstagramアカウントを入力してください。</p>
+      </div> : (connecting || (!account && !busy)) ? <div className="xg-connect"><form className="xg-panel xg-login" onSubmit={login}>
+        <div className="xg-connect-heading"><AppIcon/><h2>Instagramに接続</h2></div>
         <label>ユーザー名<input key={loginName} name="username" autoComplete="username" defaultValue={loginName} readOnly={verification} maxLength={30} required/></label>
         {(!verification || passwordRequired) && <label>パスワード<input name="password" type="password" autoComplete="current-password" required/></label>}
         {verification && <label>認証コード<input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={16} required/></label>}
@@ -551,7 +653,7 @@ export default function Xerogram() {
         {verification && <button type="button" disabled={busy} onClick={() => {setVerification(false); setError('');}}>ログインからやり直す</button>}
         <Link className="xg-guest-link" to="/xerogram/guest">ログインせず公開投稿・リールを見る</Link>
         {account && <button type="button" onClick={() => { setConnecting(false); setError(''); }}>戻る</button>}
-      </form> : account && (dmLayout ? <div className="xg-dm-layout" data-thread={screen.op === 'thread'}>
+      </form></div> : account && (dmLayout ? <div className="xg-dm-layout" data-thread={screen.op === 'thread'}>
         <Section key={account.slot + '-inbox'} account={account} screen={stack[0]} back={back} open={open} activeThread={screen.op === 'thread' ? String(screen.args?.id) : undefined}/>
         {screen.op === 'thread'
           ? <Section key={account.slot + String(screen.args?.id)} account={account} screen={screen} back={back} open={open}/>

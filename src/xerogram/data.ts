@@ -1,12 +1,12 @@
 import { createStore, delMany, get, keys, set } from 'idb-keyval';
 
-export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; followers?: number; following?: number; follows?: boolean };
+export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; followers?: number; following?: number; follows?: boolean; blocked?: boolean; private?: boolean };
 export type Account = { slot: string; user: Person; cache: string };
 export type Asset = { image?: string; video?: string };
 export type Post = Asset & { id: string; pk: string; user?: Person; caption?: string; liked?: boolean; saved?: boolean; likes?: number; items?: Asset[]; expires?: string };
 export type Message = Asset & { id: string; user: string; text?: string; type?: string; revision?: string; date: string; reply?: string; shared?: Post; reactions?: unknown[] };
 export type Thread = { id: string; title: string; group?: boolean; unread?: boolean; preview?: string; person?: Person };
-export type TextRow = { id: string; text: string; user?: Person };
+export type TextRow = { id: string; text: string; user?: Person; liked?: boolean; likes?: number };
 export type Page = { items: unknown[]; cursor: string; title?: string; user?: Person; users?: Person[]; seen?: Record<string, string>; order?: string[] };
 export type Args = Record<string, unknown>;
 
@@ -25,6 +25,7 @@ const errors: Record<string, string> = {
   RATE_LIMIT: 'アクセスが集中しています。時間をおいてから操作してください。',
   NOT_FOUND: '投稿またはメッセージが見つかりません。',
   INPUT: '入力内容を確認してください。',
+  VIDEO_INPUT: '60秒以内・2.7 MB以下のMP4（H.264推奨）を選択してください。',
   SESSION_SIZE: 'このアカウントのセッションを端末に保存できませんでした。',
   REPLY_UNAVAILABLE: '返信先のメッセージを取得できませんでした。',
   IG_CLIENT_UPGRADE: 'InstagramがXerogramのログイン方式を拒否しました。現在の接続ライブラリでは認証を続けられません。',

@@ -67,6 +67,40 @@ class XerogramTest(unittest.TestCase):
         self.assertTrue(all("HttpOnly" in cookie and "Secure" in cookie for cookie in cookies))
         self.assertNotIn("sample-password", "".join(cookies))
 
+    def test_new_account_and_media_operations_use_the_connected_client(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_clips_paginated_v1.return_value = ([{"pk": "77", "id": "77_11"}], "reel-cursor")
+        cl.user_follow_requests_approve.return_value = {"22": True}
+        cl.story_likers_chunk.return_value = ([{"pk": "22", "username": "sample"}], "")
+        for method in ("comment_like", "comment_bulk_delete", "direct_thread_mute", "delete_note",
+                       "story_unlike", "account_set_private", "media_pin", "user_unblock"):
+            getattr(cl, method).return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("user_reels", slot="a", id="11").json["cursor"], "reel-cursor")
+            self.assertEqual(self.post("story_likers", slot="a", id="77").json["items"][0]["id"], "22")
+            for op, args in (
+                ("approve_follow", {"id": "22"}), ("comment_like", {"id": "44"}),
+                ("delete_comment", {"id": "77_11", "comment": "44"}), ("mute_thread", {"id": "33"}),
+                ("delete_note", {"id": "55"}), ("story_unlike", {"id": "77_11"}),
+                ("account_private", {}), ("pin_post", {"id": "77_11"}), ("unblock_user", {"id": "22"}),
+            ):
+                with self.subTest(op=op):
+                    self.assertEqual(self.post(op, slot="a", **args).json, {"ok": True})
+            self.assertEqual(self.post("comment_like", slot="a", id="44_55").status_code, 400)
+        cl.comment_bulk_delete.assert_called_once_with("77_11", [44])
+        cl.direct_thread_mute.assert_called_once_with(33)
+        cl.media_pin.assert_called_once_with("77")
+
+    def test_video_upload_rejects_unrecognized_file_before_upload(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("upload_reel", slot="a", video="bm90LXZpZGVv")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json, {"error": "VIDEO_INPUT"})
+        cl.clip_upload.assert_not_called()
+
     def test_rate_errors_have_retry_after(self):
         self.cookie()
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "dispatch", side_effect=x.ig.RateLimitError()):

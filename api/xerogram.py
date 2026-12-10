@@ -22,10 +22,14 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1
+from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 SLOTS = ("a", "b", "c")
+PHOTO_OPS = ("upload_post", "upload_story", "send_photo")
+VIDEO_OPS = ("upload_video", "upload_reel", "upload_story_video", "send_video")
+UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS
 TTL = 7 * 86400
 SITE_COOKIE = "__Host-xy_session"
 logger = logging.getLogger("xerogram.instagram")
@@ -224,7 +228,7 @@ def person(item):
     return {"id": str(item.get("pk") or item.get("id") or ""), "username": item.get("username"),
             "name": item.get("full_name"), "avatar": media_url(item.get("profile_pic_url")),
             "bio": item.get("biography"), "followers": item.get("follower_count"),
-            "following": item.get("following_count")}
+            "following": item.get("following_count"), "private": item.get("is_private")}
 
 
 def media(item):
@@ -299,8 +303,39 @@ def upload_photo(cl, op, body):
         return media(result)
 
 
+def upload_video(cl, op, body):
+    encoded = field(body, "video", 3_600_000)
+    with TemporaryDirectory(prefix="xerogram-video-") as directory:
+        path = Path(directory) / "upload.mp4"
+        cover = Path(directory) / "cover.jpg"
+        try:
+            source = base64.b64decode(encoded, validate=True)
+            if not source[4:8] == b"ftyp" or len(source) > 2_700_000:
+                raise ValueError("Invalid MP4")
+            path.write_bytes(source)
+            info = read_video_metadata(path)
+            if not (0 < info.duration <= 60 and 1 <= info.width <= 1920 and 1 <= info.height <= 1920):
+                raise ValueError("Unsupported MP4 dimensions")
+            if op != "send_video":
+                data = base64.b64decode(field(body, "cover", 350_000), validate=True)
+                with Image.open(io.BytesIO(data), formats=("JPEG",)) as image:
+                    if image.width * image.height > 4_000_000:
+                        raise ValueError("Oversized cover")
+                    image.convert("RGB").save(cover, "JPEG", quality=88)
+        except (ValueError, OSError, Image.DecompressionBombError):
+            raise Failure("VIDEO_INPUT", 400) from None
+        if op == "send_video":
+            return message(cl.direct_send_video(path, thread_ids=[int(ident(body))]))
+        caption = field(body, "text", 2200, optional=True)
+        method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
+                  "upload_story_video": cl.video_upload_to_story}[op]
+        return media(method(path, caption, thumbnail=cover))
+
+
 def dispatch(cl, op, body):
-    if op in ("upload_post", "upload_story", "send_photo"):
+    if op in VIDEO_OPS:
+        return upload_video(cl, op, body)
+    if op in PHOTO_OPS:
         return upload_photo(cl, op, body)
     cursor = field(body, "cursor", 2000, optional=True)
     if op == "feed":
@@ -325,7 +360,8 @@ def dispatch(cl, op, body):
         items, next_id = cl.user_medias_paginated_v1(user, amount=18, end_cursor=cursor)
         profile = person(cl.user_info_v1(user))
         if str(cl.user_id) != user and not cursor:
-            profile["follows"] = cl.user_friendship_v1(user).following
+            relationship = cl.user_friendship_v1(user)
+            profile.update(follows=relationship.following, blocked=relationship.blocking)
         return {**page([media(row) for row in items], next_id), "user": profile}
     if op in ("followers", "following"):
         getter = cl.user_followers_v1_chunk if op == "followers" else cl.user_following_v1_chunk
@@ -336,6 +372,30 @@ def dispatch(cl, op, body):
     if op == "edit_profile":
         return {"user": person(cl.account_edit(full_name=field(body, "name", 64),
                                                biography=field(body, "bio", 150, optional=True)))}
+    if op == "user_reels":
+        items, next_id = cl.user_clips_paginated_v1(ident(body), amount=18, end_cursor=cursor)
+        return page([media(item) for item in items], next_id)
+    if op == "post_likers":
+        return page([person(item) for item in cl.media_likers(ident(body))[:60]])
+    if op == "collections":
+        return page([{"id": item.id, "title": item.name, "count": item.media_count}
+                     for item in cl.collections() if item.type == "MEDIA"])
+    if op == "collection":
+        items, next_id = cl.collection_medias_v1_chunk(ident(body), max_id=cursor)
+        return page([media(item) for item in items], next_id)
+    if op == "follow_requests":
+        items, next_id = cl.user_follow_requests_chunk(max_amount=30, max_id=cursor)
+        return page([person(item) for item in items], next_id)
+    if op in ("approve_follow", "decline_follow"):
+        user = ident(body)
+        method = cl.user_follow_requests_approve if op == "approve_follow" else cl.user_follow_requests_decline
+        return {"ok": bool(method([user]).get(user))}
+    if op in ("block_user", "unblock_user"):
+        method = cl.user_block if op == "block_user" else cl.user_unblock
+        return {"ok": bool(method(ident(body)))}
+    if op in ("account_private", "account_public"):
+        method = cl.account_set_private if op == "account_private" else cl.account_set_public
+        return {"ok": bool(method())}
     if op == "saved":
         items, next_id = cl.collection_medias_v1_chunk("all", max_id=cursor)
         return page([media(item) for item in items], next_id)
@@ -358,10 +418,23 @@ def dispatch(cl, op, body):
         return {"ok": bool(cl.media_edit(ident(body), caption=field(body, "text", 2200, optional=True)))}
     if op == "comments":
         comments, next_id = cl.media_comments_chunk(ident(body), max_amount=24, min_id=cursor or None)
-        return page([{"id": str(row.pk), "text": row.text, "user": person(row.user)} for row in comments], next_id)
+        return page([{"id": str(row.pk), "text": row.text, "user": person(row.user),
+                      "liked": row.has_liked, "likes": row.like_count} for row in comments], next_id)
     if op == "comment":
         row = cl.media_comment(ident(body), field(body, "text", 2200))
         return {"id": str(row.pk), "text": row.text, "user": person(row.user)}
+    if op in ("comment_like", "comment_unlike"):
+        method = cl.comment_like if op == "comment_like" else cl.comment_unlike
+        return {"ok": bool(method(int(field(body, "id", 100, r"[0-9]+"))))}
+    if op in ("delete_comment", "pin_comment", "unpin_comment"):
+        post_id, comment_id = ident(body), int(ident(body, "comment"))
+        if op == "delete_comment":
+            return {"ok": bool(cl.comment_bulk_delete(post_id, [comment_id]))}
+        method = cl.comment_pin if op == "pin_comment" else cl.comment_unpin
+        return {"ok": bool(method(post_id, comment_id))}
+    if op in ("pin_post", "unpin_post"):
+        method = cl.media_pin if op == "pin_post" else cl.media_unpin
+        return {"ok": bool(method(ident(body).split("_", 1)[0]))}
     if op == "inbox":
         threads, next_id = cl.direct_threads_chunk(thread_message_limit=1, cursor=cursor or None)
         return page([{"id": str(row.id), "title": row.thread_title, "group": row.is_group,
@@ -389,6 +462,15 @@ def dispatch(cl, op, body):
                 "title": thread.thread_title,
                 "users": [person(item) for item in thread.users],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
+    if op in ("mute_thread", "unmute_thread", "mark_thread_unread", "hide_thread", "rename_thread"):
+        thread_id = int(ident(body))
+        methods = {
+            "mute_thread": cl.direct_thread_mute, "unmute_thread": cl.direct_thread_unmute,
+            "mark_thread_unread": cl.direct_thread_mark_unread, "hide_thread": cl.direct_thread_hide,
+        }
+        if op == "rename_thread":
+            return {"ok": bool(cl.direct_thread_update_title(thread_id, field(body, "title", 64)))}
+        return {"ok": bool(methods[op](thread_id))}
     if op == "send_to":
         user = int(ident(body))
         sent = cl.direct_send(field(body, "text", 2000), user_ids=[user])
@@ -425,6 +507,13 @@ def dispatch(cl, op, body):
             return {"ok": True}
         items, next_id = cl.story_viewers_chunk(pk, max_amount=30, max_id=cursor)
         return page([person(row.user if hasattr(row, "user") else row) for row in items], next_id)
+    if op == "story_unlike":
+        return {"ok": bool(cl.story_unlike(ident(body)))}
+    if op == "delete_story":
+        return {"ok": bool(cl.story_delete(ident(body).split("_", 1)[0]))}
+    if op == "story_likers":
+        items, next_id = cl.story_likers_chunk(int(ident(body).split("_", 1)[0]), max_amount=30, max_id=cursor)
+        return page([person(item) for item in items], next_id)
     if op == "highlights":
         items = cl.user_highlights_v1(ident(body), amount=20)
         return page([{"id": str(row.pk).split(":")[-1], "title": row.title} for row in items])
@@ -433,6 +522,8 @@ def dispatch(cl, op, body):
     if op == "notes":
         return page([{"id": str(row.id), "text": row.text, "user": person(row.user) if row.user else None}
                      for row in cl.get_notes()])
+    if op == "delete_note":
+        return {"ok": bool(cl.delete_note(int(ident(body))))}
     if op == "note":
         return {"ok": bool(cl.create_note(field(body, "text", 60)))}
     raise Failure("INPUT", 400)
@@ -521,7 +612,7 @@ def xerogram():
     op = field(body, "op", 30, r"[a-z_]+")
     if op == "login":
         g.xerogram_login_stage = "configuration"
-    if op not in ("upload_post", "upload_story", "send_photo") and (request.content_length or 0) > 48 * 1024:
+    if op not in UPLOAD_OPS and (request.content_length or 0) > 48 * 1024:
         raise Failure("INPUT", 413)
     key = setting_key()
     if op == "login":
@@ -603,7 +694,7 @@ def xerogram():
         if not record:
             raise Failure("IG_SESSION", 401)
         cl = client(record["settings"])
-        if op in ("upload_post", "upload_story", "send_photo"):
+        if op in UPLOAD_OPS:
             rate(("upload", owner), 6, 300)
         data = dispatch(cl, op, body)
         return jsonify(data)

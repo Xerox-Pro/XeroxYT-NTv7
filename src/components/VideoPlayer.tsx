@@ -1133,6 +1133,23 @@ export default function VideoPlayer({
   const availableManifest=manifest?.id===videoId&&manifest.revision===streamRevision?manifest.data:null;
   const downloadSource=availableManifest?.tracks.length?choosePiped(availableManifest,playerPreferences.quality):null;
   const downloadAudio=downloadSource?.audio||availableManifest?.audio[0];
+  const changeMute = (muted: boolean) => {
+    isMutedRef.current = muted;
+    setIsMuted(muted);
+    if (!muted && volumeRef.current === 0) {
+      volumeRef.current = 100;
+      postPlayerCommand('setVolume', [100]);
+    }
+    postPlayerCommand(muted ? 'mute' : 'unMute');
+    const audio = nativeAudioRef.current;
+    const video = nativeVideoRef.current;
+    if (audio && video) {
+      audio.muted = muted;
+      audio.volume = video.volume;
+      // Start the separate track while the browser is handling the sound button press.
+      if (!muted && !video.paused) void audio.play().catch(() => {});
+    }
+  };
   const isLive = !!(activeVideo.isLive && !activeVideo.isPremiere && !activeVideo.isUpcoming);
   const hasChat = isLive || !!activeVideo.hasLiveChat || !!activeVideo.isLiveContent;
 
@@ -1247,7 +1264,12 @@ export default function VideoPlayer({
               onEnded={e=>{recordNative(e.currentTarget);playerStateRef.current=0;setIsPlaying(false);playbackEndCallback.current();}}
               onVolumeChange={e=>{volumeRef.current=e.currentTarget.volume*100;if(e.currentTarget.muted!==isMutedRef.current)setIsMuted(e.currentTarget.muted);}}
               onRateChange={e=>{playbackRateRef.current=e.currentTarget.playbackRate;}}
-              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />{streamSource.audioUrl&&<audio key={streamSource.audioUrl} ref={nativeAudioRef} src={streamSource.audioUrl} preload="auto" hidden/>}</>
+              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />{streamSource.audioUrl&&<audio key={streamSource.audioUrl} ref={nativeAudioRef} src={streamSource.audioUrl} preload="auto" hidden/>}
+              {isMuted&&<button type="button" onClick={()=>{changeMute(false);void nativeVideoRef.current?.play().catch(()=>{});}}
+                className="absolute left-3 top-3 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/30 bg-black/75 px-3 text-xs font-semibold text-white backdrop-blur-md hover:bg-black">
+                <Volume2 size={16} aria-hidden="true" />音声をオン
+              </button>}
+            </>
           ) : <div className="w-full h-full flex flex-col items-center justify-center text-white gap-3 p-4 text-center">
              {!streamError&&<Loader2 className="w-8 h-8 animate-spin text-red-500"/>}
              <p role="status" className="text-sm">{streamError||'ストリーミングURLを取得中…'}</p>
@@ -1545,16 +1567,7 @@ export default function VideoPlayer({
 
               <GlassControl
                 type="button"
-                onClick={() => {
-                  const muted = !isMutedRef.current;
-                  isMutedRef.current = muted; setIsMuted(muted);
-                  postPlayerCommand(muted ? 'mute' : 'unMute');
-                  if (!muted) triggerHud(<Volume2 size={22} />, '音声をオンにしました', '音が出ない場合は、動画の別の場所をタップしてください。', undefined, 3000);
-                  if (!muted && volumeRef.current === 0) {
-                    volumeRef.current = 100;
-                    postPlayerCommand('setVolume', [100]);
-                  }
-                }}
+                onClick={() => changeMute(!isMutedRef.current)}
 
                 aria-label={isMuted ? 'ミュート解除' : 'ミュート'}
                 aria-pressed={isMuted}
