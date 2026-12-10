@@ -8,7 +8,8 @@ import '../terms.css';
 
 type Item = { videoId: string; timestamp?: number; [key: string]: unknown };
 type User = { mode?: string; monitoring?: boolean; id: string; username: string; admin?: boolean; termsAccepted?: boolean };
-type Cache = { history: Item[]; version: number; dirty: boolean };
+type Cache = { history: Item[]; version: number; dirty: boolean; syncAfter?: number };
+const historySaveInterval = 60 * 60 * 1000;
 type BanRecord = { userId?: string; username?: string; detectedAt: number };
 export const AccountContext = createContext<{ username: string; isMaster?: boolean; logout: () => Promise<void> } | null>(null);
 export const useSiteAccount = () => useContext(AccountContext);
@@ -106,11 +107,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   const active = useRef<User | null>(cachedUser);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
-  const historyRetry = useRef({id:'', delay:5000, after:0});
   const serverAuthenticated=useRef(Boolean(cachedUser&&!initialBan));
   const authEpoch = useRef(0);
   const sync = useRef<() => Promise<void>>(async () => {});
-  useEffect(()=>{const prepare=async()=>{if(cache.current.dirty){await sync.current();if(cache.current.dirty)return false;}const current=active.current;if(current)(window as any).__XEROX_ACCOUNT_HANDOFF__={user:current,savedAt:Date.now()};return true;};(window as any).__XEROX_GAS_BEFORE_UPDATE__=prepare;return()=>{if((window as any).__XEROX_GAS_BEFORE_UPDATE__===prepare)delete (window as any).__XEROX_GAS_BEFORE_UPDATE__;};},[]);
+  useEffect(()=>{const prepare=async()=>{const current=active.current;if(current)(window as any).__XEROX_ACCOUNT_HANDOFF__={user:current,savedAt:Date.now()};return true;};(window as any).__XEROX_GAS_BEFORE_UPDATE__=prepare;return()=>{if((window as any).__XEROX_GAS_BEFORE_UPDATE__===prepare)delete (window as any).__XEROX_GAS_BEFORE_UPDATE__;};},[]);
   const lockBanned=useCallback(()=>{
     // Stop sound and blank embedded players synchronously, before React replaces the UI.
     stopAllPlaybackNow();
@@ -138,6 +138,16 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   },[lockBanned]);
 
   const persist = (u: User) => localStorage.setItem(accountKey(u.id), JSON.stringify({...cache.current, savedAt: new Date().toISOString()}));
+  const scheduleHistorySave = () => {
+    clearTimeout(timer.current);
+    const u = active.current;
+    if (!u || !serverAuthenticated.current || !cache.current.dirty) return;
+    if (!Number.isFinite(cache.current.syncAfter)) {
+      cache.current.syncAfter = Date.now() + historySaveInterval;
+      persist(u);
+    }
+    timer.current = setTimeout(() => void sync.current(), Math.max(0, cache.current.syncAfter! - Date.now()));
+  };
   const initialize = useCallback(async (u: User, importLegacy = false, background = false) => {
     if (!background) setPhase('loading'); setMessage('');
     const epoch = authEpoch.current;
@@ -157,14 +167,14 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         history = merge(history, Array.isArray(legacy) ? legacy : []); dirty = true;
       }
       switchDeviceAccount(u.id);
-      cache.current = { history, version: remote.version, dirty };
+      cache.current = { history, version: remote.version, dirty, syncAfter: saved?.syncAfter };
       localStorage.setItem(LEGACY_KEY, JSON.stringify(history.filter(item => item.type !== 'short')));
       localStorage.setItem('xerox_short_history', JSON.stringify(history.filter(item => item.type === 'short')));
       localStorage.setItem('xerox_last_account_id', u.id);
       localStorage.setItem(SESSION_HINT_KEY, JSON.stringify(u));
       active.current = u; persist(u); setUser(u); setPhase('ready');
       if (background) window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: history }));
-      if (dirty) setTimeout(() => void sync.current(), 0);
+      scheduleHistorySave();
     } catch (err: any) {
       if(epoch!==authEpoch.current)return; // BAN or logout occurred while loading.
       if(err.code==='TERMS_REQUIRED'){if(active.current?.id!==u.id)cache.current=read<Cache>(accountKey(u.id),{history:[],version:0,dirty:false});const pending={...u,termsAccepted:false};active.current=pending;localStorage.setItem(SESSION_HINT_KEY,JSON.stringify(pending));setUser(pending);setPhase('ready');return;}
@@ -185,33 +195,30 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   sync.current = async () => {
     const u = active.current;
     if (!u || !serverAuthenticated.current || sending.current || !cache.current.dirty) return;
-    if(historyRetry.current.id!==u.id)historyRetry.current={id:u.id,delay:5000,after:0};
-    const retry=historyRetry.current;
-    if(retry.after>Date.now()){
-      clearTimeout(timer.current);
-      timer.current=setTimeout(()=>void sync.current(),retry.after-Date.now());
+    if ((cache.current.syncAfter ?? Infinity) > Date.now()) {
+      scheduleHistorySave();
       return;
     }
     sending.current = true;
     const snapshot = cache.current;
+    // Persist the next eligible write before sending, including across a reload.
+    cache.current = {...snapshot, syncAfter: Date.now() + historySaveInterval};
+    persist(u);
     const epoch = authEpoch.current;
     const isCurrent = () => authEpoch.current === epoch && active.current?.id === u.id;
     try {
       const result = await api('/history', 'PUT', { history: snapshot.history, version: snapshot.version });
       if (!isCurrent()) return;
       cache.current = { ...cache.current, version: result.version, dirty: cache.current.history !== snapshot.history };
-      retry.delay=5000;retry.after=0;
       persist(u); setMessage('');
     } catch (err: any) {
       if (!isCurrent()) return;
       if(err.status===401)serverAuthenticated.current=false;
-      retry.after=Date.now()+retry.delay+Math.random()*1000;
-      retry.delay=Math.min(retry.delay*2,300000);
       if (err.status === 409) {
         try {
           const remote = await api('/history');
           if (!isCurrent()) return;
-          cache.current = { history: merge(cache.current.history, remote.history), version: remote.version, dirty: true };
+          cache.current = { ...cache.current, history: merge(cache.current.history, remote.history), version: remote.version, dirty: true };
           localStorage.setItem(LEGACY_KEY, JSON.stringify(cache.current.history)); persist(u);
           window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: cache.current.history }));
           setMessage('他の端末の履歴と統合しました。更新すると表示に反映されます。');
@@ -219,10 +226,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       } else setMessage('履歴は端末に保存されています。同期を再試行します。');
     } finally {
       sending.current = false;
-      if (cache.current.dirty && active.current && serverAuthenticated.current){
-        clearTimeout(timer.current);
-        timer.current=setTimeout(()=>void sync.current(),Math.max(5000,isCurrent()?retry.after-Date.now():0));
-      }
+      scheduleHistorySave();
     }
   };
 
@@ -296,11 +300,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       if (!Array.isArray(history)) return;
       if (JSON.stringify(history) === JSON.stringify(cache.current.history)) return;
       cache.current = { ...cache.current, history, dirty: true }; persist(u);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void sync.current(), 800);
+      scheduleHistorySave();
     };
     window.addEventListener('xerox-history-change', changed);
-    return () => window.removeEventListener('xerox-history-change', changed);
+    return () => { clearTimeout(timer.current); window.removeEventListener('xerox-history-change', changed); };
   }, []);
 
   if(timeoutUntil>Date.now()&&phase!=='banned')return <main className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-5"><section role="alert" className="max-w-md rounded-3xl border border-amber-700 bg-gray-900 p-8 text-center"><h1 className="text-2xl font-bold">警告：一時的に利用を停止しています</h1><p className="mt-4 text-sm">過剰なリクエストを検出しました。{new Date(timeoutUntil).toLocaleTimeString('ja-JP')}までお待ちください。解除後に再発するとBANされます。</p></section></main>;
@@ -320,13 +323,12 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       serverAuthenticated.current=true;setPassword(''); await initialize(result.user, migrate);
     } catch (err:any) { if(err?.code==='ACCOUNT_BANNED'){lockBanned();return;}setMessage(err instanceof Error ? err.message : 'ログインに失敗しました。'); setPhase('login'); }
   }
-  async function logout(skipSync=false) {
-    if (!skipSync&&cache.current.dirty) { await sync.current(); if (cache.current.dirty) { setMessage('履歴の同期が完了していません。端末内には保存されています。'); return; } }
+  async function logout() {
     try { authEpoch.current++; await api('/logout', 'POST', {});serverAuthenticated.current=false; active.current = null; localStorage.removeItem(SESSION_HINT_KEY); setUser(null); setPhase('login'); setMessage(''); }
     catch { setMessage('ログアウトできませんでした。'); }
   }
   if (phase === 'checking') return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-5"><p role="status" className="text-sm text-gray-600">ログイン状態を確認しています…</p></main>;
-  if (phase === 'ready' && user && serverAuthenticated.current) return <AccountContext.Provider value={{ username: user.username, ...(user.admin?{isMaster:true}:{}), logout }}><TermsGate key={user.id} alreadyAccepted={user.termsAccepted===true} onAccepted={()=>{if(active.current)void initialize(active.current,false,true);}} onLogout={()=>void logout(true)}><VisualModes initialMode={user.mode}/>{children}{message && <div role="status" className="fixed top-16 right-4 z-[200] bg-gray-900 text-white text-xs p-3 rounded-xl max-w-xs shadow-lg">{message}{!serverAuthenticated.current&&<button type="button" className="block mt-2 underline" onClick={()=>{setPassword('');setPhase('login');setMessage('端末内のデータを保持したまま再接続します。');}}>再ログインして同期を再開</button>}</div>}</TermsGate></AccountContext.Provider>;
+  if (phase === 'ready' && user && serverAuthenticated.current) return <AccountContext.Provider value={{ username: user.username, ...(user.admin?{isMaster:true}:{}), logout }}><TermsGate key={user.id} alreadyAccepted={user.termsAccepted===true} onAccepted={()=>{if(active.current)void initialize(active.current,false,true);}} onLogout={()=>void logout()}><VisualModes initialMode={user.mode}/>{children}{message && <div role="status" className="fixed top-16 right-4 z-[200] bg-gray-900 text-white text-xs p-3 rounded-xl max-w-xs shadow-lg">{message}{!serverAuthenticated.current&&<button type="button" className="block mt-2 underline" onClick={()=>{setPassword('');setPhase('login');setMessage('端末内のデータを保持したまま再接続します。');}}>再ログインして同期を再開</button>}</div>}</TermsGate></AccountContext.Provider>;
 
   if(phase==='banned')return <main className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-5"><section className="w-full max-w-md rounded-3xl border border-red-900 bg-gray-900 p-8 text-center shadow-2xl" role="alert"><div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-950 text-3xl" aria-hidden="true">!</div><h1 className="mt-5 text-2xl font-bold">このアカウントはBANされています</h1><p className="mt-3 text-sm leading-6 text-gray-300">この端末では、新しいアカウントの作成、ログアウト、アカウント切り替えなどの操作はできません。</p>{banRecord?.username&&<p className="mt-4 text-xs text-gray-500">対象アカウント: @{banRecord.username}</p>}<p className="mt-5 text-xs text-gray-500">BAN解除後は下のボタンで状態を再確認できます。認証が期限切れの場合は再ログインが必要です。</p><button type="button" className="mt-4 w-full rounded-lg bg-white px-4 py-2 text-sm font-semibold text-gray-900" onClick={()=>window.dispatchEvent(new Event('xerox-ban-check'))}>BAN解除状況を確認</button></section></main>;
 
