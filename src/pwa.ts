@@ -11,8 +11,11 @@ let refreshing = false;
 // サービスワーカーのコントローラーが交代（新バージョンがアクティブ化）されたら
 // スムーズにリロードして最新のUI・スクリプトを反映
 if ('serviceWorker' in navigator) {
+  let controller = navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
+    const previous = controller;
+    controller = navigator.serviceWorker.controller;
+    if (previous && controller && previous !== controller && !refreshing) {
       refreshing = true;
       console.log('[PWA] Controller changed, updating to latest version...');
       window.location.reload();

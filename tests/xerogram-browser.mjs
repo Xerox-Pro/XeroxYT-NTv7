@@ -55,8 +55,13 @@ try {
   const cookieName = '__Secure-xerogram-a';
   const cookie = async () => (await context.cookies(endpoint)).find(item => item.name === cookieName);
 
+  await bootstrap.addInitScript(() => {
+    sessionStorage.setItem('fixture-navigation-count',
+      String(Number(sessionStorage.getItem('fixture-navigation-count')) + 1));
+  });
   await bootstrap.goto(origin + '/xerogram', { waitUntil: 'domcontentloaded' });
   await bootstrap.waitForFunction(() => navigator.serviceWorker?.controller?.state === 'activated');
+  assert.equal(await bootstrap.evaluate(() => sessionStorage.getItem('fixture-navigation-count')), '1');
   const page = await context.newPage();
   await page.goto(origin + '/xerogram', { waitUntil: 'domcontentloaded' });
   await bootstrap.close();
