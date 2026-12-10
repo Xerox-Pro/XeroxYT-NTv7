@@ -227,6 +227,17 @@ class XerogramTest(unittest.TestCase):
         cl.direct_profile_share.assert_called_once_with("11", thread_ids=[44])
         cl.direct_story_share.assert_called_once_with("77_11", thread_ids=[44])
 
+    def test_comment_likers_return_only_public_profile_fields(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.comment_likers.return_value = [{"pk": "22", "username": "sample", "email": "private@example.com"}]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("comment_likers", slot="a", id="44")
+            self.assertEqual(response.json["items"][0]["username"], "sample")
+            self.assertNotIn("email", response.json["items"][0])
+            self.assertEqual(self.post("comment_likers", slot="a", id="44_11").status_code, 400)
+        cl.comment_likers.assert_called_once_with("44", amount=60)
+
     def test_comment_replies_paginate_and_post_to_the_parent(self):
         self.cookie()
         cl = Mock(spec=x.Client)

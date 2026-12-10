@@ -499,6 +499,9 @@ def dispatch(cl, op, body):
         parent = field(body, "parent", 100, r"[0-9]+", optional=True)
         row = cl.media_comment(ident(body), field(body, "text", 2200), replied_to_comment_id=int(parent) if parent else None)
         return {"id": str(row.pk), "text": row.text, "user": person(row.user)}
+    if op == "comment_likers":
+        comment_id = field(body, "id", 100, r"[0-9]+")
+        return page([person(item) for item in cl.comment_likers(comment_id, amount=60)])
     if op in ("comment_like", "comment_unlike"):
         method = cl.comment_like if op == "comment_like" else cl.comment_unlike
         return {"ok": bool(method(int(field(body, "id", 100, r"[0-9]+"))))}

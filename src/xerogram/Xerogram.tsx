@@ -467,7 +467,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           })}>返信を見る</button>}
           <button disabled={sending} aria-pressed={!!row.liked} onClick={() => void action(row.liked ? 'comment_unlike' : 'comment_like', {id:row.id},
             () => updateItems(items => (items as TextRow[]).map(item => item.id === row.id ? {...item, liked:!row.liked, likes:Math.max(0,(row.likes || 0)+(row.liked?-1:1))} : item))
-          )}>{row.liked ? '♥' : '♡'} {row.likes || ''}</button>
+          )} aria-label={row.liked ? 'コメントのいいねを取り消す' : 'コメントにいいね'}>{row.liked ? '♥' : '♡'}</button>
+          {!!row.likes && <button onClick={() => show('comment_likers', 'コメントのいいね', row.id)}>いいね {row.likes}件</button>}
           {screen.op === 'comments' && !!args.ownPost && <>
             <button disabled={sending} onClick={() => void action('pin_comment', {id:args.id, comment:row.id})}>固定</button>
             <button disabled={sending} onClick={() => void action('unpin_comment', {id:args.id, comment:row.id})}>固定解除</button>
@@ -516,7 +517,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         </div>}
       </article>;
     });
-    if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
+    if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers', 'comment_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
       const person = item as Person;
       if ((group || inviting) && screen.op === 'search') {
         if (person.id===account.user.id || excluded.includes(person.id)) return null;
