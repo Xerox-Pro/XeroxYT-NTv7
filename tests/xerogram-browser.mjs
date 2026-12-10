@@ -31,9 +31,13 @@ try {
     });
   });
   const origin = 'https://127.0.0.1:' + port;
-  browser = await chromium.launch({ executablePath: process.env.XEROGRAM_BROWSER_EXECUTABLE });
-  const page = await browser.newPage({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
-  await page.context().addCookies([{
+  browser = await chromium.launch({
+    executablePath: process.env.XEROGRAM_BROWSER_EXECUTABLE,
+    args: ['--ignore-certificate-errors'],
+  });
+  const context = await browser.newContext();
+  const bootstrap = await context.newPage();
+  await context.addCookies([{
     name: '__Host-xy_session',
     value: 'a'.repeat(64),
     url: origin + '/',
@@ -41,7 +45,7 @@ try {
     httpOnly: true,
     sameSite: 'Lax',
   }]);
-  await page.addInitScript(() => {
+  await context.addInitScript(() => {
     window.__XEROX_ACCOUNT_HANDOFF__ = {
       savedAt: Date.now(),
       user: { id: 'test', username: 'test', termsAccepted: true },
@@ -49,9 +53,13 @@ try {
   });
   const endpoint = origin + '/api/xerogram';
   const cookieName = '__Secure-xerogram-a';
-  const cookie = async () => (await page.context().cookies(endpoint)).find(item => item.name === cookieName);
+  const cookie = async () => (await context.cookies(endpoint)).find(item => item.name === cookieName);
 
+  await bootstrap.goto(origin + '/xerogram', { waitUntil: 'domcontentloaded' });
+  await bootstrap.waitForFunction(() => navigator.serviceWorker?.controller?.state === 'activated');
+  const page = await context.newPage();
   await page.goto(origin + '/xerogram', { waitUntil: 'domcontentloaded' });
+  await bootstrap.close();
   await page.getByLabel('ユーザー名', { exact: true }).fill('sample');
   await page.getByLabel('パスワード', { exact: true }).fill('fixture-only');
   await page.getByRole('button', { name: '接続', exact: true }).click();
@@ -69,6 +77,15 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   const status = await restored;
   assert.equal(status.status(), 200);
+  assert.match(status.headers()['cache-control'], /(?:^|, )no-store(?:$|,)/);
+  const precache = await page.evaluate(async () => {
+    const names = await caches.keys();
+    const entries = await Promise.all(names.map(async name => (await caches.open(name)).keys()));
+    return entries.flat().map(request => new URL(request.url).pathname);
+  });
+  assert.ok(precache.includes('/index.html'));
+  assert.ok(!precache.some(path => path.startsWith('/api/')));
+
   assert.equal((await status.json()).accounts[0]?.user.id, '33');
   await post.waitFor();
   await page.getByRole('button', { name: '設定', exact: true }).first().click();
