@@ -496,6 +496,18 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(response.json, {"error": "VIDEO_INPUT"})
         cl.clip_upload.assert_not_called()
 
+    def test_login_rate_limit_reports_remaining_window_without_blocking_status(self):
+        key = ("login", "owner")
+        with x.limit_lock:
+            x.limits[key] = [950.1, 960, 970, 980, 990]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), \
+             patch.object(x.time, "monotonic", return_value=1000):
+            response = self.post("login", username="sample", password="mock")
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response.headers["Retry-After"], "251")
+            self.assertEqual(response.json, {"error": "RATE_LIMIT", "retryScope": "login"})
+            self.assertEqual(self.post("status").status_code, 200)
+
     def test_rate_errors_have_retry_after(self):
         self.cookie()
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "dispatch", side_effect=x.ig.RateLimitError()):

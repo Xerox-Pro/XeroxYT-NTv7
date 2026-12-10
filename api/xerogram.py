@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -39,9 +40,11 @@ limit_lock = Lock()
 
 
 class Failure(Exception):
-    def __init__(self, code, status):
+    def __init__(self, code, status, *, retry_after=60, retry_scope=None):
         self.code = code
         self.status = status
+        self.retry_after = retry_after
+        self.retry_scope = retry_scope
 
 
 def rate(key, count, seconds):
@@ -52,7 +55,8 @@ def rate(key, count, seconds):
         if len(limits) > 4096:
             limits.popitem(last=False)
         if len(events) >= count:
-            raise Failure("RATE_LIMIT", 429)
+            retry_after = max(1, math.ceil(seconds - (now - events[0])))
+            raise Failure("RATE_LIMIT", 429, retry_after=retry_after, retry_scope=key[0])
         events.append(now)
 
 
@@ -747,9 +751,12 @@ def headers(response):
 @app.errorhandler(Failure)
 def expected(error):
     g.xerogram_result = error.code
-    response = jsonify(error=error.code)
+    data = {"error": error.code}
+    if error.retry_scope:
+        data["retryScope"] = error.retry_scope
+    response = jsonify(data)
     if error.status == 429:
-        response.headers["Retry-After"] = "60"
+        response.headers["Retry-After"] = str(error.retry_after)
     return response, error.status
 
 

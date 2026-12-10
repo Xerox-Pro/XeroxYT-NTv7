@@ -37,12 +37,20 @@ const errors: Record<string, string> = {
 };
 
 export class XerogramError extends Error {
-  constructor(public code: string, public passwordRequired = true) { super(errors[code] || 'サーバーに接続できませんでした。'); }
+  constructor(public code: string, public passwordRequired = true, retryAfter?: number) {
+    super(code === 'RATE_LIMIT' && retryAfter
+      ? `リクエストが多すぎます。あと約${retryAfter}秒おいてから操作してください。`
+      : errors[code] || 'サーバーに接続できませんでした。');
+  }
 }
 
 const pending = new Map<string, Promise<unknown>>();
 let active = 0;
-let blockedUntil = 0;
+const blockedUntil = {all: 0, login: 0, upload: 0};
+const uploadOperations = new Set([
+  'upload_post', 'upload_story', 'send_photo', 'change_avatar',
+  'upload_video', 'upload_reel', 'upload_story_video', 'send_video', 'send_voice',
+]);
 const queue: (() => void)[] = [];
 
 export function request<T>(op: string, args: Args = {}, dedupe = false): Promise<T> {
@@ -52,16 +60,21 @@ export function request<T>(op: string, args: Args = {}, dedupe = false): Promise
     if (active < 2) { active++; resolve(); }
     else queue.push(resolve);
   }).then(async () => {
-    if (Date.now() < blockedUntil) throw new XerogramError('RATE_LIMIT');
+    const scope = op === 'login' ? 'login' : uploadOperations.has(op) ? 'upload' : 'all';
+    const remaining = Math.ceil((Math.max(blockedUntil.all, blockedUntil[scope]) - Date.now()) / 1000);
+    if (remaining > 0) throw new XerogramError('RATE_LIMIT', true, remaining);
     if (!navigator.onLine) throw new Error('オフラインです。保存済みのデータを表示できます。');
     const response = await fetch('/api/xerogram', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(45000),
     });
-    if (response.status === 429) {
-      blockedUntil = Date.now() + 1000 * (Number(response.headers.get('Retry-After')) || 60);
-    }
     const data = await response.json().catch(() => null);
+    if (response.status === 429) {
+      const retryAfter = Math.max(1, Number(response.headers.get('Retry-After')) || 60);
+      const retryScope = data?.retryScope === 'login' ? 'login' : data?.retryScope === 'upload' ? 'upload' : 'all';
+      blockedUntil[retryScope] = Math.max(blockedUntil[retryScope], Date.now() + 1000 * retryAfter);
+      throw new XerogramError('RATE_LIMIT', true, retryAfter);
+    }
     if (!response.ok || !data) throw new XerogramError(data?.error || 'UPSTREAM', data?.passwordRequired !== false);
     return data as T;
   }).finally(() => {
