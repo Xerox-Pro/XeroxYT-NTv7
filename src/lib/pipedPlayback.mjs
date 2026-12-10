@@ -36,11 +36,44 @@ export function attachAudioSync(video,audio,onError=()=>{}){
 }
 export async function downloadPipedTrack(track,id,kind){
  const url=safeUrl(track?.url);if(!url)throw Error('URLが無効です。');
- const res=await fetch(track.downloadUrl||url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('保存できませんでした。');
- const limit=100*1024*1024;if(Number(res.headers.get('content-length'))>limit)throw Error('100MBを超えています。');
- const reader=res.body?.getReader();if(!reader)throw Error('保存できませんでした。');
- const chunks=[];let size=0;
- try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw Error('100MBを超えています。');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ const limit=100*1024*1024;
+ const options={credentials:'omit',referrerPolicy:'no-referrer'};
+ const chunks=[];
+ if(typeof track.downloadUrl==='string'&&track.downloadUrl.startsWith('/api/media-track?')){
+  const chunkSize=2*1024*1024;
+  let offset=0,total;
+  do{
+   const end=offset+chunkSize-1;
+   const res=await fetch(track.downloadUrl,{...options,headers:{Range:'bytes='+offset+'-'+end}});
+   const range=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('Content-Range')||'');
+   const size=Number(range?.[3]);
+   const last=Number(range?.[2]);
+   if(res.status!==206||Number(range?.[1])!==offset||last<offset||last> end||last>=size||size>limit||(total!==undefined&&size!==total)){
+    await res.body?.cancel();
+    throw Error('Download range unavailable');
+   }
+   total=size;
+   const chunk=await res.arrayBuffer();
+   if(chunk.byteLength!==last-offset+1)throw Error('Incomplete download range');
+   chunks.push(chunk);
+   offset=last+1;
+  }while(offset<total);
+ }else{
+  const res=await fetch(url,options);
+  if(!res.ok||Number(res.headers.get('content-length'))>limit){await res.body?.cancel();throw Error('Download unavailable');}
+  const reader=res.body?.getReader();
+  if(!reader)throw Error('Download body unavailable');
+  let size=0;
+  try{
+   for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    size+=value.length;
+    if(size>limit)throw Error('Download exceeds size limit');
+    chunks.push(value);
+   }
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }
  const object=URL.createObjectURL(new Blob(chunks,{type:track.mimeType}));
  const a=document.createElement('a');a.href=object;a.download=id+'-'+kind+'.'+(track.mimeType.includes('webm')?'webm':track.mimeType==='audio/mp4'?'m4a':track.mimeType==='audio/mpeg'?'mp3':'mp4');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(object),60000);
 }

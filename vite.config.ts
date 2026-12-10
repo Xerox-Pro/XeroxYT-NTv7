@@ -21,7 +21,8 @@ export default defineConfig(({mode}) => {
             res.writeHead(response.status, Object.fromEntries(response.headers));
             if (response.body) {
               const {Readable} = await import('node:stream');
-              Readable.fromWeb(response.body as any).pipe(res);
+              const {pipeline} = await import('node:stream/promises');
+              await pipeline(Readable.fromWeb(response.body as any), res).catch(()=>res.destroy());
             } else res.end();
           });
         },
