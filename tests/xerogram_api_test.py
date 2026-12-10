@@ -276,6 +276,22 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_not_called()
         cl.direct_thread_unmute.assert_not_called()
 
+    def test_dm_link_preserves_text_and_ignores_unsafe_destination(self):
+        from instagrapi.extractors import extract_direct_message
+
+        def direct_link(url):
+            return extract_direct_message({
+                "item_id": "7", "user_id": "11", "timestamp": 1720000000000000, "item_type": "link",
+                "link": {"text": "Example message", "link_context": {"link_url": url, "link_title": "Example"}},
+            })
+
+        result = x.message(direct_link("https://example.com/path"))
+        self.assertEqual(result["text"], "Example message")
+        self.assertEqual(result["link"], {"url": "https://example.com/path", "title": "Example"})
+        unsafe = x.message(direct_link("javascript:alert(1)"))
+        self.assertIsNone(unsafe["link"])
+        self.assertEqual(unsafe["text"], "Example message")
+
     def test_dm_attachments_use_normalized_library_media_urls(self):
         cdn = "https://media.cdninstagram.com/"
         base = {"item_id": "7", "user_id": "11", "timestamp": 1720000000000000}
@@ -309,7 +325,7 @@ class XerogramTest(unittest.TestCase):
     def test_dm_reactions_are_json_safe_and_can_be_removed(self):
         now = datetime.now(timezone.utc)
         item = SimpleNamespace(id=31, user_id=22, item_type="text", text="Sample",
-                               timestamp=now, reply=None, media=None, media_share=None, clip=None,
+                               timestamp=now, reply=None, media=None, media_share=None, clip=None, link=None,
                                reactions=SimpleNamespace(emojis=[SimpleNamespace(
                                    sender_id=11, emoji="👍", timestamp=now, client_context="private")]))
         message = x.message(item)

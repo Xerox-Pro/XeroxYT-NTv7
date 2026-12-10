@@ -426,8 +426,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         }}>
         {!mine && <small>{sender?.username || 'メンバー'}</small>}
         {row.reply && <blockquote>{original?.text || 'メッセージへの返信'}</blockquote>}
-        {(row.text || (!row.image && !row.video && !row.audio && !row.shared)) &&
-          <p>{row.text || 'このメッセージ形式は表示できません'}</p>}
+        {(row.text && row.text.trim() !== row.link?.url) &&
+          <p>{row.text}</p>}
+        {!row.text && !row.link && !row.image && !row.video && !row.audio && !row.shared &&
+          <p>このメッセージ形式は表示できません</p>}
+        {row.link && <p><a className="xg-message-link" href={row.link.url} target="_blank" rel="noopener noreferrer">
+          {row.link.title || row.link.url}
+        </a></p>}
         {row.audio && <audio controls preload="none" src={row.audio} aria-label="音声メッセージ" />}
         <Media asset={row.shared || row} label="DMの添付メディア" onRefresh={() => void load()} />
         <div className="xg-actions">

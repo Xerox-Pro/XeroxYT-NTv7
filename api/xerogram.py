@@ -223,7 +223,7 @@ def media_url(value):
     return None
 
 
-def profile_link(value):
+def external_link(value):
     if not isinstance(value, str) or not value or any(ch.isspace() for ch in value) or chr(92) in value:
         return None
     try:
@@ -272,7 +272,11 @@ def feed_media(rows):
 def message(item):
     shared = item.media_share or item.clip
     info = as_dict(item.media) if item.media else {}
-    result = {"id": str(item.id), "user": str(item.user_id), "text": item.text, "type": item.item_type,
+    link = item.link
+    url = external_link(link.link_context.link_url) if link else None
+    result = {"id": str(item.id), "user": str(item.user_id),
+            "text": item.text or (link.text if link else None), "type": item.item_type,
+            "link": {"url": url, "title": link.link_context.link_title} if url else None,
             "date": item.timestamp.isoformat(), "reply": str(item.reply.id) if item.reply else None,
             "image": media_url(info.get("thumbnail_url")),
             "video": media_url(info.get("video_url")),
@@ -391,10 +395,10 @@ def dispatch(cl, op, body):
         links = []
         for item in info.get("bio_links") or []:
             link = as_dict(item)
-            url = profile_link(link.get("url"))
+            url = external_link(link.get("url"))
             if url:
                 links.append({"id": link.get("link_id"), "url": url, "title": link.get("title")})
-        fallback = profile_link(info.get("external_url"))
+        fallback = external_link(info.get("external_url"))
         profile["links"] = links or ([{"url": fallback}] if fallback else [])
         if str(cl.user_id) != user and not cursor:
             relationship = cl.user_friendship_v1(user)
