@@ -287,10 +287,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     const values = new FormData(event.currentTarget);
     const files = values.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0);
     const hasAudio = thread && files.some(file => /\.m4a$/i.test(file.name) || ['audio/mp4', 'audio/x-m4a'].includes(file.type));
-    const hasVideo = files.some(file => file.type === 'video/mp4');
-    const count = screen.op === 'feed' && !hasVideo ? 6 : 1;
+    const isVideo = (file: File) => file.type === 'video/mp4' || (!file.type && /\.mp4$/i.test(file.name));
+    const hasVideo = files.some(isVideo);
+    const album = screen.op === 'feed' && files.length > 1 && hasVideo;
+    const count = screen.op === 'feed' ? 6 : 1;
     if ((singlePhoto && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > ((hasVideo || hasAudio) ? 2_700_000 : 3_000_000)) {
-      setError(hasAudio ? '音声は1本、2.7 MBまで選べます。' : hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
+      setError(album ? '動画を含む投稿は最大6件、合計2.7 MBまで選べます。' : hasAudio ? '音声は1本、2.7 MBまで選べます。' : hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
     const sharedPostUrl = String(values.get('sharedPostUrl') || '').trim();
     const sharedPost = sharedPostUrl ? instagramMediaScreen(sharedPostUrl) : undefined;
@@ -326,10 +328,17 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         });
         return;
       }
-      const op = hasAudio ? 'send_voice' : hasVideo
+      const op = album ? 'upload_album' : hasAudio ? 'send_voice' : hasVideo
         ? thread ? 'send_video' : screen.op === 'stories' ? 'upload_story_video' : screen.op === 'reels' ? 'upload_reel' : 'upload_video'
         : thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
-      const uploadData = hasAudio ? {audio: payload[0]} : hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
+      const items = album ? await Promise.all(files.map(async (file, index) => isVideo(file)
+        ? {kind:'video', data:payload[index], cover:await videoThumbnail(file)}
+        : {kind:'photo', data:payload[index]})) : undefined;
+      if (items && JSON.stringify(items).length > 4_000_000) {
+        setError('投稿データが大きすぎます。写真や動画のサイズを小さくしてください。');
+        return;
+      }
+      const uploadData = items ? {items} : hasAudio ? {audio: payload[0]} : hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
       await action<Message | Post>(op, {
         ...uploadData, text: values.get('caption') || '', id: args.id,
         location: ['feed', 'stories', 'reels'].includes(screen.op) ? postPlace?.id : undefined,

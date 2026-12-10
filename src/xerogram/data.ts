@@ -54,7 +54,7 @@ const pending = new Map<string, Promise<unknown>>();
 let active = 0;
 const blockedUntil = {all: 0, login: 0, upload: 0};
 const uploadOperations = new Set([
-  'upload_post', 'upload_story', 'send_photo', 'change_avatar', 'change_highlight_cover',
+  'upload_post', 'upload_album', 'upload_story', 'send_photo', 'change_avatar', 'change_highlight_cover',
   'upload_video', 'upload_reel', 'upload_story_video', 'send_video', 'send_voice',
 ]);
 const queue: (() => void)[] = [];

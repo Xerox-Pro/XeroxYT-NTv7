@@ -32,7 +32,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 SLOTS = ("a", "b", "c")
 PHOTO_OPS = ("upload_post", "upload_story", "send_photo", "change_avatar", "change_highlight_cover")
 VIDEO_OPS = ("upload_video", "upload_reel", "upload_story_video", "send_video")
-UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS + ("send_voice",)
+UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS + ("send_voice", "upload_album")
 TTL = 7 * 86400
 SITE_COOKIE = "__Host-xy_session"
 logger = logging.getLogger("xerogram.instagram")
@@ -177,6 +177,13 @@ def http_status(response):
 
 
 class XerogramClient(Client):
+    def video_rupload(self, path, thumbnail=None, to_album=False, to_story=False, to_direct=False):
+        if to_album and thumbnail is None:
+            cover = path.with_suffix(".cover.jpg")
+            if cover.is_file():
+                thumbnail = cover
+        return super().video_rupload(path, thumbnail, to_album, to_story, to_direct)
+
     def private_request(self, endpoint, *args, **kwargs):
         trail = g.get("xerogram_login_trail") if has_request_context() else None
         path = endpoint.strip("/")
@@ -433,6 +440,20 @@ def upload_usertag(cl, body):
     return {"usertags": [Usertag(user=as_dict(user), x=0.5, y=0.5)]}
 
 
+def write_photo(path, photo):
+    if not isinstance(photo, str) or len(photo) > 4_000_000:
+        raise Failure("INPUT", 400)
+    try:
+        with Image.open(io.BytesIO(base64.b64decode(photo, validate=True)), formats=("JPEG", "PNG", "WEBP")) as image:
+            if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
+                raise Failure("INPUT", 400)
+            clean = ImageOps.exif_transpose(image).convert("RGB")
+            clean.thumbnail((1800, 1800))
+            clean.save(path, "JPEG", quality=87)
+    except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
+        raise Failure("INPUT", 400) from None
+
+
 def upload_photo(cl, op, body):
     photos = body.get("photos")
     max_count = 6 if op == "upload_post" else 1
@@ -441,18 +462,8 @@ def upload_photo(cl, op, body):
     with TemporaryDirectory(prefix="xerogram-") as directory:
         paths = []
         for index, photo in enumerate(photos):
-            if not isinstance(photo, str) or len(photo) > 4_000_000:
-                raise Failure("INPUT", 400)
             path = Path(directory) / f"{index}.jpg"
-            try:
-                with Image.open(io.BytesIO(base64.b64decode(photo, validate=True)), formats=("JPEG", "PNG", "WEBP")) as image:
-                    if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
-                        raise Failure("INPUT", 400)
-                    clean = ImageOps.exif_transpose(image).convert("RGB")
-                    clean.thumbnail((1800, 1800))
-                    clean.save(path, "JPEG", quality=87)
-            except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
-                raise Failure("INPUT", 400) from None
+            write_photo(path, photo)
             paths.append(path)
         if op == "change_highlight_cover":
             item = cl.highlight_change_cover(field(body, "id", 100, r"[0-9]+"), paths[0])
@@ -473,29 +484,34 @@ def upload_photo(cl, op, body):
         return media(result)
 
 
+def write_video(path, encoded, cover=None, fields=None):
+    try:
+        source = base64.b64decode(encoded, validate=True)
+        if not source[4:8] == b"ftyp" or len(source) > 2_700_000:
+            raise ValueError("Invalid MP4")
+        path.write_bytes(source)
+        info = read_video_metadata(path)
+        if not (0 < info.duration <= 60 and 1 <= info.width <= 1920 and 1 <= info.height <= 1920):
+            raise ValueError("Unsupported MP4 dimensions")
+        if cover is not None:
+            data = base64.b64decode(field(fields, "cover", 350_000), validate=True)
+            with Image.open(io.BytesIO(data), formats=("JPEG",)) as image:
+                if image.width * image.height > 4_000_000:
+                    raise ValueError("Oversized cover")
+                image.convert("RGB").save(cover, "JPEG", quality=88)
+    except (ValueError, OSError, Image.DecompressionBombError):
+        raise Failure("VIDEO_INPUT", 400) from None
+
+
 def upload_video(cl, op, body):
     encoded = field(body, "video", 3_600_000)
     with TemporaryDirectory(prefix="xerogram-video-") as directory:
         path = Path(directory) / "upload.mp4"
         cover = Path(directory) / "cover.jpg"
-        try:
-            source = base64.b64decode(encoded, validate=True)
-            if not source[4:8] == b"ftyp" or len(source) > 2_700_000:
-                raise ValueError("Invalid MP4")
-            path.write_bytes(source)
-            info = read_video_metadata(path)
-            if not (0 < info.duration <= 60 and 1 <= info.width <= 1920 and 1 <= info.height <= 1920):
-                raise ValueError("Unsupported MP4 dimensions")
-            if op != "send_video":
-                data = base64.b64decode(field(body, "cover", 350_000), validate=True)
-                with Image.open(io.BytesIO(data), formats=("JPEG",)) as image:
-                    if image.width * image.height > 4_000_000:
-                        raise ValueError("Oversized cover")
-                    image.convert("RGB").save(cover, "JPEG", quality=88)
-        except (ValueError, OSError, Image.DecompressionBombError):
-            raise Failure("VIDEO_INPUT", 400) from None
         if op == "send_video":
+            write_video(path, encoded)
             return message(cl.direct_send_video(path, thread_ids=[int(ident(body))]))
+        write_video(path, encoded, cover, body)
         caption = field(body, "text", 2200, optional=True)
         method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
                   "upload_story_video": cl.video_upload_to_story}[op]
@@ -506,7 +522,31 @@ def upload_video(cl, op, body):
         return media(method(path, caption, thumbnail=cover, **options))
 
 
+def upload_album(cl, body):
+    items = body.get("items")
+    if not isinstance(items, list) or not 2 <= len(items) <= 6:
+        raise Failure("INPUT", 400)
+    with TemporaryDirectory(prefix="xerogram-album-") as directory:
+        paths = []
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                raise Failure("INPUT", 400)
+            kind = field(item, "kind", 5, r"photo|video")
+            if kind == "photo":
+                path = Path(directory) / f"{index}.jpg"
+                write_photo(path, item.get("data"))
+            else:
+                path = Path(directory) / f"{index}.mp4"
+                write_video(path, field(item, "data", 3_600_000), path.with_suffix(".cover.jpg"), item)
+            paths.append(path)
+        caption = field(body, "text", 2200, optional=True)
+        options = {**upload_location(cl, body), **upload_usertag(cl, body)}
+        return media(cl.album_upload(paths, caption, **options))
+
+
 def dispatch(cl, op, body):
+    if op == "upload_album":
+        return upload_album(cl, body)
     if op == "send_voice":
         thread = int(field(body, "id", 100, r"[0-9]+"))
         try:

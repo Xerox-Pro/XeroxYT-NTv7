@@ -944,6 +944,19 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(thread_ids, [44])
             return extract_direct_message({"item_id": "8", "user_id": "11", "timestamp": 1720000000000000})
 
+        def publish_album(paths, caption):
+            self.assertEqual([path.suffix for path in paths], [".jpg", ".mp4"])
+            self.assertEqual(caption, "Mixed album")
+            with Image.open(paths[0]) as photo, Image.open(paths[1].with_suffix(".cover.jpg")) as cover:
+                self.assertEqual((photo.format, cover.format), ("JPEG", "JPEG"))
+            with patch.object(x.Client, "video_rupload") as rupload:
+                x.XerogramClient().video_rupload(paths[1], to_album=True)
+                rupload.assert_called_once_with(paths[1], paths[1].with_suffix(".cover.jpg"), True, False, False)
+            inspect_file(paths[1])
+            temporary_paths.extend([paths[0], paths[1].with_suffix(".cover.jpg")])
+            return {"id": "88_11", "pk": "88"}
+
+        cl.album_upload.side_effect = publish_album
         cl.video_upload.side_effect = publish
         cl.clip_upload.side_effect = publish
         place = x.StoryLocation(location={"pk": 25, "name": "Park"}).location
@@ -959,6 +972,11 @@ class XerogramTest(unittest.TestCase):
                         options = {"location": "25", "taggedUsername": "@friend"}
                     response = self.post(op, slot="a", text="Test video", **fields, **options)
                     self.assertEqual(response.json["id"], "77_11")
+            mixed = self.post("upload_album", slot="a", text="Mixed album", items=[
+                {"kind": "photo", "data": fields["cover"]},
+                {"kind": "video", "data": fields["video"], "cover": fields["cover"]},
+            ])
+            self.assertEqual(mixed.json["id"], "88_11")
             response = self.post("send_video", slot="a", id="44", video=fields["video"])
             self.assertEqual(response.json["id"], "8")
         for method in (cl.video_upload, cl.clip_upload, cl.video_upload_to_story, cl.direct_send_video):
@@ -967,7 +985,7 @@ class XerogramTest(unittest.TestCase):
         self.assertIs(cl.clip_upload.call_args.kwargs["location"], place)
         self.assertEqual(cl.clip_upload.call_args.kwargs["usertags"][0].user.pk, "22")
         cl.location_info_v1.assert_called_once_with(25)
-        self.assertEqual(len(temporary_paths), 7)
+        self.assertEqual(len(temporary_paths), 10)
         self.assertTrue(all(not path.exists() for path in temporary_paths))
 
     def test_video_upload_rejects_unrecognized_file_before_upload(self):
