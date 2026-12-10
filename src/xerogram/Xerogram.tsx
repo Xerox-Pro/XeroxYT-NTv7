@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, Music2, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, MapPin } from 'lucide-react';
+import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, Music2, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import AppPicker, { AppIcon } from './AppPicker';
 import { clearCache, forgetPage, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
 import type { Account, Args, Asset, Message, Page, Person, Place, Post, TextRow, Thread } from './data';
@@ -64,6 +64,41 @@ function Media({ asset, auto = false, label = 'メディア', onRefresh }: { ass
     preload={auto ? 'metadata' : 'none'} loop={auto} aria-label={label} onError={() => setBroken(true)} />;
   if (asset.image) return <img src={asset.image} alt={label} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
   return null;
+}
+
+function PostAssets({ post, auto, refresh }: {post: Post; auto: boolean; refresh: () => void}) {
+  const rail = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const assets = post.items?.length ? post.items : [post];
+  const current = Math.min(index, assets.length - 1);
+  if (assets.length === 1) {
+    return <div className="xg-assets"><Media asset={assets[0]} auto={auto} onRefresh={refresh}/></div>;
+  }
+  function move(target: number) {
+    const element = rail.current;
+    if (!element) return;
+    element.scrollTo({left: element.clientWidth * target,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+  return <div className="xg-carousel" role="group" aria-label="カルーセル投稿">
+    <div className="xg-assets" ref={rail} onScroll={event => {
+      const element = event.currentTarget;
+      if (element.clientWidth) setIndex(Math.max(0, Math.round(element.scrollLeft / element.clientWidth)));
+    }}>
+      {assets.map((asset, position) => <div key={position} className="xg-carousel-slide" inert={position !== current}>
+        <Media asset={asset} label={'メディア ' + (position + 1)} onRefresh={refresh}/>
+      </div>)}
+    </div>
+    <div className="xg-carousel-controls">
+      <button type="button" aria-label="前のメディア" disabled={current === 0} onClick={() => move(current - 1)}>
+        <ChevronLeft size={18} aria-hidden="true"/>
+      </button>
+      <output aria-live="polite">{current + 1} / {assets.length}</output>
+      <button type="button" aria-label="次のメディア" disabled={current === assets.length - 1} onClick={() => move(current + 1)}>
+        <ChevronRight size={18} aria-hidden="true"/>
+      </button>
+    </div>
+  </div>;
 }
 
 async function videoThumbnail(file: File) {
@@ -422,8 +457,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     if (activeStory && post.expires && Date.parse(post.expires) < Date.now()) return null;
     return <article className={'xg-post' + (screen.op === 'reels' ? ' xg-reel' : '')} key={post.id}>
       {post.user && <button className="xg-person" onClick={() => profile(post.user)}><Avatar person={post.user}/><strong>@{post.user.username}</strong></button>}
-      <div className="xg-assets">{(post.items?.length ? post.items : [post]).map((asset, index) =>
-        <Media key={index} asset={asset} auto={screen.op === 'reels'} onRefresh={() => void load()} />)}</div>
+      <PostAssets key={post.id} post={post} auto={screen.op === 'reels'} refresh={() => void load()}/>
       {post.place && <button className="xg-post-place" onClick={() => {
         if (post.place) show('place', post.place.title, post.place.id);
       }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}

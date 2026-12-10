@@ -72,6 +72,13 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-post-tags summary{width:fit-content;padding:.35rem .25rem;color:var(--xg-accent);cursor:pointer}
 .xg-post-tags .xg-person{min-width:0;overflow-wrap:anywhere}
 .xg-assets>*,.xg-message img,.xg-message video{display:block;object-fit:contain;min-width:0;max-width:100%;max-height:min(65vh,660px);border-radius:.55rem}
+.xg-carousel .xg-assets { overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: none; }
+.xg-assets > .xg-carousel-slide { display: grid; place-items: center; }
+.xg-carousel-slide > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.xg-carousel-controls { display: flex; align-items: center; justify-content: center; gap: .6rem; color: var(--xg-muted); }
+.xg-carousel-controls button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: .65rem; }
+.xg-carousel-controls button:enabled:hover { background: var(--xg-soft); }
+
 .xg-assets>*{flex:0 0 100%;width:100%;scroll-snap-align:start;background:var(--xg-bg);aspect-ratio:4/3}
 .xg-media-error{padding:1rem;display:grid;place-content:center;color:var(--xg-muted)}
 .xg-actions{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}
