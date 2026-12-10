@@ -99,6 +99,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const inviting = screen.op==='search' && typeof args.threadId==='string';
   const excluded = Array.isArray(args.excluded) ? args.excluded : [];
   const thread = screen.op === 'thread';
+  const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
   const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets'].includes(screen.op);
@@ -220,10 +221,10 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     const files = values.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0);
     const hasVideo = files.some(file => file.type === 'video/mp4');
     const count = screen.op === 'feed' && !hasVideo ? 6 : 1;
-    if (files.length > count || files.reduce((size, file) => size + file.size, 0) > (hasVideo ? 2_700_000 : 3_000_000)) {
+    if ((ownProfile && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > (hasVideo ? 2_700_000 : 3_000_000)) {
       setError(hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
-    if (sending || !files.length || !window.confirm(thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
+    if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
     try {
       const payload = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -231,6 +232,18 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         reader.onerror = () => reject(new Error('ファイルを読み込めませんでした。'));
         reader.readAsDataURL(file);
       })));
+      if(ownProfile) {
+        await action<{user: Person}>('change_avatar',{photos:payload},result=>{
+          setPhotos(false);
+          const current = status.current.page;
+          if(current?.user && result.user.avatar) {
+            const updated={...current,user:{...current.user,avatar:result.user.avatar}};
+            install(updated);
+            void writeCache(account,screen.op,args,updated);
+          } else void load();
+        });
+        return;
+      }
       const op = hasVideo
         ? thread ? 'send_video' : screen.op === 'stories' ? 'upload_story_video' : screen.op === 'reels' ? 'upload_reel' : 'upload_video'
         : thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
@@ -536,6 +549,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
           <button onClick={() => show('tagged', 'タグ付けされた投稿', page.user.id)}>タグ付け</button>
           {account.user.id === page.user.id ? <>
+            <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
             <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
@@ -578,9 +592,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {!thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>{busy ? '読み込み中…' : '続きを表示'}</button>}
     </div>
     {photos && <form className="xg-compose" onSubmit={upload}>
-      <input name="photos" type="file" accept={screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label="写真または動画を選択"/>
-      {!thread && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
-      <div><button type="submit" disabled={sending}>{thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
+      <input name="photos" type="file" accept={ownProfile ? 'image/jpeg,image/png,image/webp' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : '写真または動画を選択'}/>
+      {!thread && !ownProfile && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
+      <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
       {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画を添付</button>}

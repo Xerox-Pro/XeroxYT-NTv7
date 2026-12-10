@@ -1,5 +1,8 @@
 """Xerogram boundary checks with Instagram and XeroxYT substitutes."""
 import json
+import base64
+from io import BytesIO
+from PIL import Image
 import os
 import unittest
 from datetime import datetime, timezone
@@ -93,6 +96,22 @@ class XerogramTest(unittest.TestCase):
         cl.comment_bulk_delete.assert_called_once_with("77_11", [44])
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
+
+    def test_profile_photo_upload_decodes_and_normalizes_one_image(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        source = BytesIO()
+        Image.new("RGBA", (2, 2), "purple").save(source, format="PNG")
+        payload = base64.b64encode(source.getvalue()).decode()
+        def change(path):
+            with Image.open(path) as image:
+                self.assertEqual((image.format, image.mode), ("JPEG", "RGB"))
+            return {"pk": "11", "username": "sample"}
+        cl.account_change_picture.side_effect = change
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("change_avatar", slot="a", photos=[payload]).json["user"]["id"], "11")
+            self.assertEqual(self.post("change_avatar", slot="a", photos=[payload, payload]).status_code, 400)
+        cl.account_change_picture.assert_called_once()
 
     def test_liked_feed_uses_its_own_collection_and_cursor(self):
         self.cookie()

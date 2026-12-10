@@ -27,7 +27,7 @@ from instagrapi.utils.video import read_video_metadata
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 SLOTS = ("a", "b", "c")
-PHOTO_OPS = ("upload_post", "upload_story", "send_photo")
+PHOTO_OPS = ("upload_post", "upload_story", "send_photo", "change_avatar")
 VIDEO_OPS = ("upload_video", "upload_reel", "upload_story_video", "send_video")
 UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS
 TTL = 7 * 86400
@@ -295,6 +295,8 @@ def upload_photo(cl, op, body):
             except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
                 raise Failure("INPUT", 400) from None
             paths.append(path)
+        if op == "change_avatar":
+            return {"user": person(cl.account_change_picture(paths[0]))}
         if op == "send_photo":
             return message(cl.direct_send_photo(paths[0], thread_ids=[int(ident(body))]))
         caption = field(body, "text", 2200, optional=True)
