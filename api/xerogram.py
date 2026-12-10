@@ -437,7 +437,7 @@ def dispatch(cl, op, body):
         return page([media(item) for item in items], next_id)
     if op == "post_likers":
         return page([person(item) for item in cl.media_likers(ident(body))[:60]])
-    if op == "collections":
+    if op in ("collections", "collection_targets"):
         return page([{"id": item.id, "title": item.name, "count": item.media_count}
                      for item in cl.collections() if item.type == "MEDIA"])
     if op == "collection":
@@ -481,6 +481,9 @@ def dispatch(cl, op, body):
             if isinstance(text, str) and text:
                 rows.append({"id": str(row.get("pk") or index), "text": text})
         return page(rows[:50])
+    if op == "save_to_collection":
+        collection_id = int(field(body, "collection", 100, r"[1-9][0-9]*"))
+        return {"ok": bool(cl.media_save(ident(body), collection_pk=collection_id))}
     if op in ("like", "unlike", "save", "unsave", "delete_post"):
         methods = {"like": cl.media_like, "unlike": cl.media_unlike, "save": cl.media_save,
                    "unsave": cl.media_unsave, "delete_post": cl.media_delete}

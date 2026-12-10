@@ -1,4 +1,4 @@
-import { createStore, delMany, get, keys, set } from 'idb-keyval';
+import { createStore, del, delMany, get, keys, set } from 'idb-keyval';
 
 export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; links?: {id?: string; url: string; title?: string}[]; followers?: number; following?: number; follows?: boolean; blocked?: boolean; closeFriend?: boolean; postsMuted?: boolean; storiesMuted?: boolean; private?: boolean };
 export type Account = { slot: string; user: Person; cache: string };
@@ -112,6 +112,13 @@ export async function writeCache(account: Account, op: string, args: Args, page:
     const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(name) }, key, encoder.encode(JSON.stringify(page)));
     await set(name, { iv, data }, store);
   } catch { /* The current view remains usable when quota or storage is unavailable. */ }
+}
+
+export async function forgetPage(account: Account, op: string, args: Args) {
+  try {
+    const { prefix } = await accountKey(account);
+    await del(prefix + await pageKey(op, args), store);
+  } catch { /* IndexedDB may be unavailable. */ }
 }
 
 export async function clearCache(account: Account) {

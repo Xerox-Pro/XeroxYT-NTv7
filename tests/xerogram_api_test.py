@@ -238,6 +238,23 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("comment_likers", slot="a", id="44_11").status_code, 400)
         cl.comment_likers.assert_called_once_with("44", amount=60)
 
+    def test_save_to_collection_passes_validated_ids_to_instagram(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.collections.return_value = [
+            SimpleNamespace(id="45", name="Weekend", media_count=2, type="MEDIA"),
+            SimpleNamespace(id="46", name="Other", media_count=3, type="OTHER"),
+        ]
+        cl.media_save.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            targets = self.post("collection_targets", slot="a").json["items"]
+            self.assertEqual(targets, [{"id": "45", "title": "Weekend", "count": 2}])
+            result = self.post("save_to_collection", slot="a", id="77_11", collection="45")
+            self.assertEqual(result.json, {"ok": True})
+            for invalid in ("0", "45_11", "all"):
+                self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
+        cl.media_save.assert_called_once_with("77_11", collection_pk=45)
+
     def test_post_shortcode_resolves_without_accepting_a_url(self):
         self.cookie()
         cl = Mock(spec=x.Client)

@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft } from 'lucide-react';
 import AppPicker, { AppIcon } from './AppPicker';
-import { clearCache, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
+import { clearCache, forgetPage, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
 import type { Account, Args, Asset, Message, Page, Person, Post, TextRow, Thread } from './data';
 
 const tabs = [
@@ -102,7 +102,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages', 'collection_targets'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -316,6 +316,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
                 items.map(item => (item as Post).id === post.id ? { ...(item as Post), saved: !value } : item));
             });
           }}>{(saved[post.id] ?? (post.saved || screen.op === 'saved')) ? '保存済み' : '保存'}</button>
+          <button onClick={() => open({op:'collection_targets', label:'保存先のコレクション', args:{id:post.id}})}>
+            コレクションに保存
+          </button>
           {post.user?.id === account.user.id && <>
             <button disabled={sending} onClick={() => {
               const restore = screen.op === 'archived_posts';
@@ -482,9 +485,23 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         }}>削除</button>}
       </article>;
     });
-    if (screen.op === 'collections') return rows.map(item => {
+    if (['collections', 'collection_targets'].includes(screen.op)) return rows.map(item => {
       const collection = item as {id:string; title:string; count:number};
-      return <button className="xg-row" key={collection.id} onClick={() => show('collection',collection.title,collection.id)}>
+      return <button className="xg-row" key={collection.id} disabled={sending} onClick={() => {
+        if (screen.op === 'collections') {
+          show('collection', collection.title, collection.id);
+          return;
+        }
+        void action('save_to_collection', {id:args.id, collection:collection.id}, () => {
+          void Promise.all([
+            forgetPage(account, 'collection', {id:collection.id}),
+            forgetPage(account, 'collections', {}),
+            forgetPage(account, 'saved', {}),
+          ]).then(() => {
+            if (status.current.alive) show('collection', collection.title, collection.id);
+          });
+        });
+      }}>
         {collection.title} <small>{collection.count} 件</small>
       </button>;
     });
