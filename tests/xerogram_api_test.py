@@ -238,6 +238,18 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("comment_likers", slot="a", id="44_11").status_code, 400)
         cl.comment_likers.assert_called_once_with("44", amount=60)
 
+    def test_post_shortcode_resolves_without_accepting_a_url(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.media_pk_from_code.return_value = "77"
+        cl.media_info_v1.return_value = {"pk": "77", "id": "77_11"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("post_by_shortcode", slot="a", code="Abc_12")
+            self.assertEqual(response.json["items"][0]["id"], "77_11")
+            self.assertEqual(self.post("post_by_shortcode", slot="a", code="https://example.com/p").status_code, 400)
+        cl.media_pk_from_code.assert_called_once_with("Abc_12")
+        cl.media_info_v1.assert_called_once_with("77")
+
     def test_comment_replies_paginate_and_post_to_the_parent(self):
         self.cookie()
         cl = Mock(spec=x.Client)

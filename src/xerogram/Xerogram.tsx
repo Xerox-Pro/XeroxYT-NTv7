@@ -542,9 +542,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
-      if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { ...args, query } });
+      const canOpenPost = screen.op === 'search' && !group && !inviting;
+      const match = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
+      if (match) open({op:'post_by_shortcode', label:'Instagramの投稿', args:{code:match[1]}});
+      else if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { ...args, query } });
     }}>
-      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':'アカウント名・#ハッシュタグ'} defaultValue={String(args.query || '')} maxLength={100} required/>
+      <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':group || inviting ? 'アカウント名' : 'アカウント名・#タグ・投稿リンク'}
+        defaultValue={String(args.query || '')} maxLength={screen.op === 'search' && !group && !inviting ? 512 : 100} required/>
       <button type="submit">検索</button>
     </form>}
     {screen.op === 'search' && <>

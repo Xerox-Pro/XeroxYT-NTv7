@@ -397,8 +397,9 @@ def dispatch(cl, op, body):
         return page([media(item) for item in items], next_id)
     if op == "suggestions":
         return page([person(row) for row in cl.fbsearch_suggested_profiles(str(cl.user_id))[:30]])
-    if op == "post":
-        return page([media(cl.media_info_v1(ident(body)))])
+    if op in ("post", "post_by_shortcode"):
+        media_id = ident(body) if op == "post" else cl.media_pk_from_code(field(body, "code", 24, r"[A-Za-z0-9_-]+"))
+        return page([media(cl.media_info_v1(media_id))])
     if op == "profile":
         user = ident(body)
         items, next_id = cl.user_medias_paginated_v1(user, amount=18, end_cursor=cursor)
