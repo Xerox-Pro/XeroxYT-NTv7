@@ -321,6 +321,22 @@ class XerogramTest(unittest.TestCase):
         cl.media_comment_replies_chunk.assert_called_once_with("77_11", "2", max_amount=24, min_id="prev")
         cl.media_comment.assert_called_once_with("77_11", "reply", replied_to_comment_id=2)
 
+    def test_add_profile_link_only_when_no_link_is_already_present(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        cl.user_info_v1.side_effect = [{"pk": "11"}, {"pk": "11", "bio_links": [{"link_id": "12"}]}]
+        cl.set_external_url.return_value = {"status": "ok"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("add_profile_link", slot="a", url="javascript:alert(1)").status_code, 400)
+            response = self.post("add_profile_link", slot="a", url="https://example.com/path")
+            self.assertEqual(response.json, {"ok": True})
+            response = self.post("add_profile_link", slot="a", url="https://elsewhere.example/")
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json, {"error": "PROFILE_LINK_EXISTS"})
+        cl.set_external_url.assert_called_once_with("https://example.com/path")
+        self.assertEqual([call.args for call in cl.user_info_v1.call_args_list], [("11",), ("11",)])
+
     def test_profile_links_filter_unsafe_urls_and_validate_removal(self):
         self.cookie()
         cl = Mock(spec=x.Client)

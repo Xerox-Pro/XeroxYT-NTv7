@@ -692,6 +692,10 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
             op:'share_post_targets', label:'プロフィールをDMで共有', args:{id:page.user.id, kind:'profile'},
           })}>DMで共有</button>
           {account.user.id === page.user.id ? <>
+            {page.user.links?.length === 0 && <button disabled={sending} onClick={() => {
+              const url = window.prompt('プロフィールに表示するURL（https:// または http://）')?.trim();
+              if (url) void action('add_profile_link', {url}, () => void load());
+            }}>外部リンクを追加</button>}
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
             <button onClick={()=>open({op:'archived_stories',label:'最近のアーカイブ済みストーリー'})}>アーカイブ済みストーリー</button>

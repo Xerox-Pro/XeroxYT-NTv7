@@ -442,6 +442,15 @@ def dispatch(cl, op, body):
         return page([person(item) for item in items], next_id)
     if op in ("follow", "unfollow"):
         return {"ok": (cl.user_follow if op == "follow" else cl.user_unfollow)(ident(body))}
+    if op == "add_profile_link":
+        url = external_link(field(body, "url", 2048))
+        if not url:
+            raise Failure("INPUT", 400)
+        profile = as_dict(cl.user_info_v1(str(cl.user_id)))
+        if profile.get("bio_links") or profile.get("external_url"):
+            raise Failure("PROFILE_LINK_EXISTS", 409)
+        result = cl.set_external_url(url)
+        return {"ok": result.get("status") == "ok"}
     if op == "remove_profile_link":
         link_id = int(field(body, "id", 30, r"[0-9]+"))
         result = cl.remove_bio_links([link_id])
