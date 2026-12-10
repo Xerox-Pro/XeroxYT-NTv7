@@ -39,6 +39,14 @@
       "dest": "/api/playback-gateway?route=/$1/$2"
     },
     {
+      "src": "/api/video/([A-Za-z0-9_-]{11})/streams",
+      "dest": "/api/media-gateway?videoId=$1"
+    },
+    {
+      "src": "/api/media-track",
+      "dest": "/api/media-gateway"
+    },
+    {
       "handle": "filesystem"
     },
     {

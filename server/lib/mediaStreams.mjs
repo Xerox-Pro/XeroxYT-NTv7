@@ -128,7 +128,10 @@ export function handleMediaRequest(request, env = {}) {
     const provider = new URL(env.MEDIA_STREAM_API_ORIGIN || defaultOrigin);
     if (provider.protocol !== 'https:' || provider.username || provider.password || provider.port) throw new Error('Invalid provider');
     const action = match ? resolveStreams(match[1], provider.origin, request.signal) : serveTrack(request, url.searchParams, provider.origin);
-    return action.catch(() => failure(502, 'Media provider unavailable'));
+    return action.catch(error => {
+      console.warn('Media provider request failed', error?.name || 'Error', error?.cause?.code || '');
+      return failure(502, 'Media provider unavailable');
+    });
   } catch {
     return Promise.resolve(failure(503, 'Media provider unavailable'));
   }
