@@ -812,7 +812,7 @@ class XerogramTest(unittest.TestCase):
             temporary_paths.append(path)
             self.assertEqual(path.read_bytes(), video)
 
-        def publish(path, caption, thumbnail, links=None):
+        def publish(path, caption, thumbnail, links=None, location=None, usertags=None):
             inspect_file(path)
             self.assertEqual(caption, "Test video")
             temporary_paths.append(thumbnail)
@@ -827,12 +827,17 @@ class XerogramTest(unittest.TestCase):
 
         cl.video_upload.side_effect = publish
         cl.clip_upload.side_effect = publish
+        place = x.StoryLocation(location={"pk": 25, "name": "Park"}).location
+        cl.location_info_v1.return_value = place
+        cl.user_info_by_username_v1.return_value = {"pk": "22", "username": "friend"}
         cl.video_upload_to_story.side_effect = publish
         cl.direct_send_video.side_effect = send
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
             for op in ("upload_video", "upload_reel", "upload_story_video"):
                 with self.subTest(op=op):
                     options = {"link": "https://example.com/video"} if op == "upload_story_video" else {}
+                    if op == "upload_reel":
+                        options = {"location": "25", "taggedUsername": "@friend"}
                     response = self.post(op, slot="a", text="Test video", **fields, **options)
                     self.assertEqual(response.json["id"], "77_11")
             response = self.post("send_video", slot="a", id="44", video=fields["video"])
@@ -840,6 +845,9 @@ class XerogramTest(unittest.TestCase):
         for method in (cl.video_upload, cl.clip_upload, cl.video_upload_to_story, cl.direct_send_video):
             method.assert_called_once()
         self.assertEqual(str(cl.video_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/video")
+        self.assertIs(cl.clip_upload.call_args.kwargs["location"], place)
+        self.assertEqual(cl.clip_upload.call_args.kwargs["usertags"][0].user.pk, "22")
+        cl.location_info_v1.assert_called_once_with(25)
         self.assertEqual(len(temporary_paths), 7)
         self.assertTrue(all(not path.exists() for path in temporary_paths))
 

@@ -448,11 +448,10 @@ def upload_video(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         method = {"upload_video": cl.video_upload, "upload_reel": cl.clip_upload,
                   "upload_story_video": cl.video_upload_to_story}[op]
-        options = upload_location(cl, body) if op == "upload_video" else {}
         if op == "upload_story_video":
             options = story_upload_options(cl, body)
         else:
-            options.update(upload_usertag(cl, body))
+            options = {**upload_location(cl, body), **upload_usertag(cl, body)}
         return media(method(path, caption, thumbnail=cover, **options))
 
 
