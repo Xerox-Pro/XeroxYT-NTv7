@@ -100,6 +100,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   }, [screen.op, account.slot]);
   const [reply, setReply] = useState<Message | null>(null);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [storyVotes, setStoryVotes] = useState<Record<string, number>>({});
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState(false);
   const [coverUpdated, setCoverUpdated] = useState(false);
@@ -377,6 +378,22 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           #{tag}
         </button>)}
       </div>}
+      {isStory && post.storyPolls?.map(poll => {
+        const voteKey = post.id + ':' + poll.id;
+        const selection = storyVotes[voteKey];
+        const canVote = activeStory && poll.canVote && post.user?.id !== account.user.id;
+        return <fieldset className="xg-story-poll" key={poll.id}>
+          <legend>{poll.question || '投票'}</legend>
+          <div className="xg-actions">{poll.choices.map((choice, index) =>
+            canVote ? <button key={index} disabled={sending || selection !== undefined}
+              aria-pressed={selection === index} onClick={() => {
+                void action('story_poll_vote', {id:post.id, poll:poll.id, vote:index}, () =>
+                  setStoryVotes(previous => ({...previous, [voteKey]:index})));
+              }}>{choice}</button> : <span key={index}>{choice}</span>
+          )}</div>
+          {selection !== undefined && <small role="status">投票しました</small>}
+        </fieldset>;
+      })}
       {!!post.taggedPeople?.length && <details className="xg-post-tags">
         <summary>タグ付けされた人 {post.taggedPeople.length}人</summary>
         <div className="xg-actions">{post.taggedPeople.map(person => (

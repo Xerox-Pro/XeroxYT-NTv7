@@ -271,8 +271,19 @@ def media(item):
         if isinstance(tag, dict) and isinstance(tag.get("hashtag"), dict)
         and isinstance(name := tag["hashtag"].get("name"), str) and 0 < len(name) <= 100
     }
+    polls = []
+    for poll in item.get("polls") or []:
+        poll = as_dict(poll)
+        poll_id = poll.get("id")
+        question = poll.get("question")
+        choices = poll.get("options")
+        if (isinstance(poll_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,100}", poll_id)
+                and isinstance(question, str) and isinstance(choices, list) and 2 <= len(choices) <= 10
+                and all(isinstance(choice, str) and choice.strip() for choice in choices)):
+            polls.append({"id": poll_id, "question": question, "choices": choices,
+                          "canVote": bool(poll.get("viewer_can_vote")) and not poll.get("finished")})
     return {"place": place, "taggedPeople": list(tagged_people.values()), "storyLinks": sorted(links),
-            "storyHashtags": sorted(hashtags), "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
+            "storyHashtags": sorted(hashtags), "storyPolls": polls, "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
             "caption": item.get("caption_text"), "user": person(item["user"]) if item.get("user") else None,
             "image": media_url(item.get("thumbnail_url")), "video": media_url(item.get("video_url")),
             "items": [{"image": media_url(x.get("thumbnail_url")), "video": media_url(x.get("video_url"))}
@@ -776,6 +787,13 @@ def dispatch(cl, op, body):
             return {"ok": True}
         items, next_id = cl.story_viewers_chunk(pk, max_amount=30, max_id=cursor)
         return page([person(row.user if hasattr(row, "user") else row) for row in items], next_id)
+    if op == "story_poll_vote":
+        story_id = ident(body)
+        poll_id = field(body, "poll", 100, r"[A-Za-z0-9_-]+")
+        vote = body.get("vote")
+        if type(vote) is not int or not 0 <= vote < 10:
+            raise Failure("INPUT", 400)
+        return {"ok": bool(cl.story_poll_vote(story_id, poll_id, vote))}
     if op == "story_unlike":
         return {"ok": bool(cl.story_unlike(ident(body)))}
     if op == "delete_story":

@@ -329,6 +329,19 @@ class XerogramTest(unittest.TestCase):
         cl.photo_upload_to_story.assert_called_once()
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
+    def test_story_poll_vote_preserves_option_index(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.story_poll_vote.return_value = True
+        post = x.media({"pk": "77", "polls": [{"id": "poll-1", "question": "Where?",
+                       "options": ["Park", "Beach"], "viewer_can_vote": True}]})
+        self.assertEqual(post["storyPolls"][0]["choices"], ["Park", "Beach"])
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("story_poll_vote", slot="a", id="77_22", poll="poll-1", vote=1).status_code, 200)
+            self.assertEqual(self.post("story_poll_vote", slot="a", id="77_22", poll="../poll", vote=1).status_code, 400)
+            self.assertEqual(self.post("story_poll_vote", slot="a", id="77_22", poll="poll-1", vote=True).status_code, 400)
+        cl.story_poll_vote.assert_called_once_with("77_22", "poll-1", 1)
+
     def test_story_poll_requires_a_question_and_distinct_choices(self):
         cl = Mock(spec=x.Client)
         question = {"pollQuestion": " Where? ", "pollFirst": " Park ", "pollSecond": "Beach"}

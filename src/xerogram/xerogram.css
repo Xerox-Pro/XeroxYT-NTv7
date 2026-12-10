@@ -324,3 +324,6 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-reaction-picker[open] summary { background: var(--xg-soft); }
 .xg-reaction-picker .xg-actions button { font-size: 1rem; padding: .3rem; }
 .xg-reaction-picker .xg-actions button[aria-pressed=true] { background: var(--xg-soft); }
+
+.xg-story-poll{margin:0.75rem 0;padding:.75rem;min-inline-size:0;border:1px solid currentColor;border-radius:1rem}
+.xg-story-poll legend{max-inline-size:100%;overflow-wrap:anywhere;padding:0 .25rem}
