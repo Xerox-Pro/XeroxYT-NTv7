@@ -116,7 +116,19 @@ try {
   assert.equal(uploadResponse.status(), 200);
   assert.equal((await uploadResponse.json()).id, '78_33');
   await page.getByText('Integration test photo', { exact: true }).waitFor();
-  console.log('Xerogram browser integration passed, including two-factor verification and photo upload.');
+  await page.getByRole('button', { name: 'DM', exact: true }).first().click();
+  await page.getByRole('button', { name: /Fixture conversation/ }).click();
+  await page.getByText('Fixture incoming message', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '返信', exact: true }).click();
+  await page.getByPlaceholder('メッセージを入力', { exact: true }).fill('Fixture reply');
+  const sent = page.waitForResponse(response =>
+    response.url() === endpoint && response.request().postDataJSON()?.op === 'send');
+  await page.getByRole('button', { name: '送信', exact: true }).click();
+  const sendResponse = await sent;
+  assert.equal(sendResponse.status(), 200);
+  assert.equal((await sendResponse.json()).id, '8');
+  await page.getByText('Fixture reply', { exact: true }).waitFor();
+  console.log('Xerogram browser integration passed, including authentication, photo upload and a DM reply.');
 } finally {
   try {
     await browser?.close();

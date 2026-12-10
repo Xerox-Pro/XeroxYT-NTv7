@@ -9,6 +9,7 @@ from unittest.mock import patch
 from PIL import Image
 from flask import jsonify, send_from_directory
 from werkzeug.serving import make_server
+from instagrapi.extractors import extract_direct_message, extract_direct_thread
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root))
@@ -53,6 +54,44 @@ def stories(client):
     assert client.user_id == 33
     return {"tray": []}
 
+seen_messages = set()
+
+def received_message():
+    return {"item_id": "7", "user_id": "22", "timestamp": 1720000000000000,
+            "item_type": "text", "text": "Fixture incoming message"}
+
+def thread_data():
+    return {"thread_id": "44", "thread_v2_id": "44", "thread_title": "Fixture conversation",
+            "items": [received_message()], "users": [{"pk": "22", "username": "sample_contact"}],
+            "last_activity_at": 1720000000000000, "admin_user_ids": [], "muted": False, "named": True,
+            "canonical": True, "pending": False, "archived": False, "thread_type": "private",
+            "folder": 0, "vc_muted": False, "is_group": False, "mentions_muted": False,
+            "approval_required_for_new_members": False, "input_mode": 0, "read_state": 1}
+
+def inbox(client, thread_message_limit, cursor):
+    assert client.user_id == 33 and thread_message_limit == 1 and cursor is None
+    return [extract_direct_thread(thread_data())], ""
+
+def direct_request(client, endpoint, params):
+    assert client.user_id == 33 and endpoint == "direct_v2/threads/44/"
+    assert params["direction"] == "older"
+    return {"thread": thread_data()}
+
+def mark_seen(client, thread_id, message_id):
+    assert client.user_id == 33
+    seen_messages.add((thread_id, message_id))
+    return True
+
+def direct_message(client, thread_id, message_id, amount):
+    assert client.user_id == 33 and (thread_id, message_id, amount) == (44, 7, 80)
+    return extract_direct_message(received_message())
+
+def send_reply(client, text, thread_ids, reply_to_message):
+    assert client.user_id == 33 and thread_ids == [44]
+    assert str(reply_to_message.id) == "7" and (44, 7) in seen_messages
+    return extract_direct_message({"item_id": "8", "user_id": "33", "timestamp": 1720000001000000,
+                                   "item_type": "text", "text": text})
+
 @service.app.get("/api/account/<path:route>")
 def account(route):
     return jsonify(user={"id": "test", "username": "test", "termsAccepted": True},
@@ -70,6 +109,11 @@ with patch.object(service.requests, "get", side_effect=site_session), \
      patch.object(service.XerogramClient, "get_timeline_feed", feed), \
      patch.object(service.XerogramClient, "get_reels_tray_feed", stories), \
      patch.object(service.XerogramClient, "photo_upload", upload_photo), \
+     patch.object(service.XerogramClient, "direct_threads_chunk", inbox), \
+     patch.object(service.XerogramClient, "private_request", direct_request), \
+     patch.object(service.XerogramClient, "direct_message_seen", mark_seen), \
+     patch.object(service.XerogramClient, "direct_message", direct_message), \
+     patch.object(service.XerogramClient, "direct_send", send_reply), \
      patch.object(service.XerogramClient, "logout", lambda client: True):
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     with make_server("127.0.0.1", 0, service.app, ssl_context="adhoc") as server:
