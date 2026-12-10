@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from PIL import Image
 from flask import jsonify, send_from_directory
 from werkzeug.serving import make_server
 
@@ -41,6 +42,13 @@ def feed(client, reason, max_id):
         "user": {"pk": "33", "username": "sample"}, "caption": {"text": "Real API fixture item"},
     }}]}
 
+def upload_photo(client, path, caption):
+    assert client.user_id == 33
+    assert caption == "Integration test photo"
+    with Image.open(path) as image:
+        assert image.format == "JPEG" and image.mode == "RGB" and image.size == (3, 2)
+    return {"id": "78_33", "pk": "78", "caption_text": caption, "user": {"pk": "33", "username": "sample_2fa"}}
+
 def stories(client):
     assert client.user_id == 33
     return {"tray": []}
@@ -61,6 +69,7 @@ with patch.object(service.requests, "get", side_effect=site_session), \
      patch.object(service.XerogramClient, "login", login), \
      patch.object(service.XerogramClient, "get_timeline_feed", feed), \
      patch.object(service.XerogramClient, "get_reels_tray_feed", stories), \
+     patch.object(service.XerogramClient, "photo_upload", upload_photo), \
      patch.object(service.XerogramClient, "logout", lambda client: True):
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     with make_server("127.0.0.1", 0, service.app, ssl_context="adhoc") as server:

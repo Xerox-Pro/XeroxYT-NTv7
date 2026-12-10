@@ -101,7 +101,22 @@ try {
   await post.waitFor();
   assert.ok(await cookie());
   assert.equal(await pendingCookie(), undefined);
-  console.log('Xerogram browser integration passed, including two-factor verification.');
+  await page.getByRole('button', { name: '投稿を作成', exact: true }).click();
+  await page.getByLabel('写真または動画を選択', { exact: true }).setInputFiles({
+    name: 'fixture.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qTjxnwEKmGAMEA0AOUwCf0rN9a4AAAAASUVORK5CYII=', 'base64'),
+  });
+  await page.getByLabel('キャプション', { exact: true }).fill('Integration test photo');
+  const upload = page.waitForResponse(response =>
+    response.url() === endpoint && response.request().postDataJSON()?.op === 'upload_post');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '投稿', exact: true }).click();
+  const uploadResponse = await upload;
+  assert.equal(uploadResponse.status(), 200);
+  assert.equal((await uploadResponse.json()).id, '78_33');
+  await page.getByText('Integration test photo', { exact: true }).waitFor();
+  console.log('Xerogram browser integration passed, including two-factor verification and photo upload.');
 } finally {
   try {
     await browser?.close();
