@@ -539,6 +539,14 @@ def dispatch(cl, op, body):
         return page([{"id": str(row.pk).split(":")[-1], "title": row.title} for row in items])
     if op == "highlight":
         return page([media(row) for row in cl.highlight_info_v1(ident(body)).items])
+    if op == "create_highlight":
+        title = field(body, "title", 64)
+        item = cl.highlight_create(title, [ident(body, "story")])
+        return {"id": str(item.pk), "title": item.title}
+    if op in ("add_highlight_story", "remove_highlight_story"):
+        method = cl.highlight_add_stories if op == "add_highlight_story" else cl.highlight_remove_stories
+        item = method(ident(body), [ident(body, "story")])
+        return {"id": str(item.pk), "title": item.title}
     if op == "rename_highlight":
         updated = cl.highlight_change_title(ident(body), field(body, "title", 64))
         return {"title": updated.title}

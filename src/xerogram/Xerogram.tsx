@@ -254,7 +254,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         {isStory ? <>
           {screen.op === 'story' && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
           <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>
-          {post.user?.id === account.user.id && <>
+          {screen.op==='story' && post.user?.id===account.user.id && <button onClick={() => open({
+            op:'highlights', label:'ハイライトに追加', args:{id:account.user.id, story:post.id},
+          })}>ハイライトに追加</button>}
+          {screen.op==='highlight' && !!args.own && <button disabled={sending} onClick={() => {
+            if(window.confirm('このストーリーをハイライトから外しますか？'))
+              void action('remove_highlight_story',{id:args.id,story:post.id},()=>updateItems(items=>items.filter(item=>(item as Post).id!==post.id)));
+          }}>ハイライトから外す</button>}
+          {screen.op==='story' && post.user?.id === account.user.id && <>
             <button onClick={() => show('story_viewers', '閲覧者', post.pk)}>閲覧者</button>
             <button onClick={() => show('story_likers', 'ストーリーのいいね', post.pk)}>いいね一覧</button>
             <button disabled={sending} onClick={() => {
@@ -411,8 +418,12 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     if (screen.op === 'highlights') return rows.map(item => {
       const row = item as {id: string; title: string};
       return <article className="xg-text-row" key={row.id}>
-        <button className="xg-row" onClick={() => show('highlight', row.title, row.id)}>{row.title}</button>
-        {args.id===account.user.id && <div className="xg-actions">
+        <button className="xg-row" disabled={sending} onClick={() => {
+          if(args.story) {
+            void action('add_highlight_story',{id:row.id,story:args.story}, () => open({op:'highlight',label:row.title,args:{id:row.id,own:true}}));
+          } else open({op:'highlight',label:row.title,args:{id:row.id,own:args.id===account.user.id}});
+        }}>{row.title}</button>
+        {!args.story && args.id===account.user.id && <div className="xg-actions">
           <button disabled={sending} onClick={() => {
             const title=window.prompt('ハイライト名',row.title);
             if(title?.trim())void action('rename_highlight',{id:row.id,title},()=>void load());
@@ -464,6 +475,11 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
+    {screen.op==='highlights' && !!args.story && <button className="xg-shortcut" disabled={sending} onClick={() => {
+      const title=window.prompt('新しいハイライトの名前');
+      if(title?.trim())void action<{id:string; title:string}>('create_highlight',{title,story:args.story},
+        result=>open({op:'highlight',label:result.title,args:{id:result.id,own:true}}));
+    }}>新しいハイライトを作成</button>}
     {thread && <div className="xg-actions">
       <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
       <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>

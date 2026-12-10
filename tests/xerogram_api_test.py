@@ -92,6 +92,23 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
 
+    def test_highlight_operations_send_only_validated_identifiers(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        created = Mock(pk="78", title="Weekend")
+        cl.highlight_create.return_value = created
+        cl.highlight_add_stories.return_value = created
+        cl.highlight_remove_stories.return_value = created
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("create_highlight", slot="a", title="Weekend", story="77_11").json,
+                             {"id": "78", "title": "Weekend"})
+            self.assertEqual(self.post("add_highlight_story", slot="a", id="78", story="79_11").status_code, 200)
+            self.assertEqual(self.post("remove_highlight_story", slot="a", id="78", story="79_11").status_code, 200)
+            self.assertEqual(self.post("add_highlight_story", slot="a", id="78", story="../79").status_code, 400)
+        cl.highlight_create.assert_called_once_with("Weekend", ["77_11"])
+        cl.highlight_add_stories.assert_called_once_with("78", ["79_11"])
+        cl.highlight_remove_stories.assert_called_once_with("78", ["79_11"])
+
     def test_video_upload_rejects_unrecognized_file_before_upload(self):
         self.cookie()
         cl = Mock(spec=x.Client)
