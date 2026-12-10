@@ -110,13 +110,14 @@ async function pageKey(op: string, args: Args) {
   return '|' + Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
 }
 
-export async function readCache(account: Account, op: string, args: Args): Promise<Page | null> {
+export async function readCache(account: Account, op: string, args: Args): Promise<{page: Page; savedAt: number} | null> {
   try {
     const { prefix, key } = await accountKey(account);
     const name = prefix + await pageKey(op, args);
-    const entry = await get<{ iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer }>(name, store);
+    const entry = await get<{ iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer; savedAt?: number }>(name, store);
     if (!entry) return null;
-    return JSON.parse(decoder.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: entry.iv, additionalData: encoder.encode(name) }, key, entry.data)));
+    const json = decoder.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: entry.iv, additionalData: encoder.encode(name) }, key, entry.data));
+    return {page:JSON.parse(json) as Page, savedAt:entry.savedAt || 0};
   } catch { return null; }
 }
 
@@ -126,7 +127,7 @@ export async function writeCache(account: Account, op: string, args: Args, page:
     const name = prefix + await pageKey(op, args);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(name) }, key, encoder.encode(JSON.stringify(page)));
-    await set(name, { iv, data }, store);
+    await set(name, { iv, data, savedAt:Date.now() }, store);
   } catch { /* The current view remains usable when quota or storage is unavailable. */ }
 }
 

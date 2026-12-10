@@ -13,6 +13,7 @@ const tabs = [
 type Screen = { op: string; label: string; args?: Args };
 const start: Screen = { op: 'feed', label: 'ホーム' };
 const emptyPage: Page = { items: [], cursor: '' };
+const cacheFreshnessMs = 60_000;
 
 function describe(error: unknown) { return error instanceof Error ? error.message : '通信に失敗しました。'; }
 
@@ -167,17 +168,18 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     void (async () => {
       const hit = cacheable ? await readCache(account, screen.op, args) : null;
       if (!current) return;
-      if (hit) install(hit);
+      if (hit) install(hit.page);
       if (screen.op === 'search') {
         const log = await readCache(account, 'search-history', {});
         if (!current) return;
         const query = String(args.query || '');
-        const history = (log?.items || []) as string[];
+        const history = (log?.page.items || []) as string[];
         const next = query ? [query, ...history.filter(item => item !== query)].slice(0, 12) : history;
         setRecent(next);
         if (query) void writeCache(account, 'search-history', {}, { ...emptyPage, items: next });
       }
-      if (enabled && (!hit || thread) && navigator.onLine) void load(false, thread);
+      const stale = !hit || Date.now() - hit.savedAt >= cacheFreshnessMs;
+      if (enabled && (stale || thread) && navigator.onLine) void load(false, thread);
       else if (!hit && enabled && !navigator.onLine) setError('オフラインです。この画面の保存データがありません。');
       else if (!enabled) install(emptyPage);
     })();
