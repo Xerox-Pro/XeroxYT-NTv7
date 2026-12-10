@@ -156,6 +156,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState(false);
   const [coverUpdated, setCoverUpdated] = useState(false);
+  const [preparingUpload, setPreparingUpload] = useState(false);
   const [scheduledNotice, setScheduledNotice] = useState('');
   const [storyPhotoSelected, setStoryPhotoSelected] = useState(false);
   const [postPlace, setPostPlace] = useState<Place | null>(null);
@@ -165,7 +166,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [group, setGroup] = useState(false);
   const [members, setMembers] = useState<Person[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
-  const status = useRef({ alive: true, busy: false, sending: false, page: null as Page | null });
+  const status = useRef({ alive: true, busy: false, sending: false, preparingUpload: false, page: null as Page | null });
   const gestures = useRef<{ x: number; y: number } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const args = screen.args || {};
@@ -261,7 +262,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   }, [page, scrollKey, thread]);
 
   async function action<T>(op: string, params: Args, done?: (data: T) => void) {
-    if (status.current.sending) return;
+    if (!status.current.alive || status.current.sending) return;
     status.current.sending = true;
     setSending(true);
     setError('');
@@ -326,6 +327,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (status.current.preparingUpload || status.current.sending) return;
     const values = new FormData(event.currentTarget);
     const files = values.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0);
     const hasAudio = thread && files.some(file => /\.m4a$/i.test(file.name) || ['audio/mp4', 'audio/x-m4a'].includes(file.type));
@@ -348,7 +350,9 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       setError('共有するInstagram投稿のリンクを入力してください。');
       return;
     }
-    if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : ownHighlight ? 'ハイライトのカバーを変更しますか？' : thread ? 'このメディアを送信しますか？' : scheduleDate ? scheduleDate.toLocaleString('ja-JP') + ' に投稿を予約しますか？' : 'Instagramに公開しますか？')) return;
+    if (!files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : ownHighlight ? 'ハイライトのカバーを変更しますか？' : thread ? 'このメディアを送信しますか？' : scheduleDate ? scheduleDate.toLocaleString('ja-JP') + ' に投稿を予約しますか？' : 'Instagramに公開しますか？')) return;
+    status.current.preparingUpload = true;
+    setPreparingUpload(true);
     try {
       const payload = await Promise.all(files.map(file => new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -411,7 +415,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         else if (screen.op === 'stories') void load();
         else updateItems(items => [result, ...items.filter(item => (item as Message | Post).id !== result.id)]);
       });
-    } catch (error) { setError(describe(error)); }
+    } catch (error) {
+      if (status.current.alive) setError(describe(error));
+    } finally {
+      status.current.preparingUpload = false;
+      if (status.current.alive) setPreparingUpload(false);
+    }
   }
 
   function resetPlaceSearch() {
@@ -1166,7 +1175,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         setPostPlace(place);
         resetPlaceSearch();
       }))}
-      <div><button type="submit" disabled={sending}>{singlePhoto ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
+      <div><button type="submit" disabled={sending || preparingUpload}>{preparingUpload ? '処理中…' : singlePhoto ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" disabled={sending || preparingUpload} onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
       {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画・音声を添付</button>}
