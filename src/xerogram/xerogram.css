@@ -53,6 +53,8 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-avatar{width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex:none}
 .xg-avatar-placeholder{display:grid;place-items:center;background:var(--xg-soft);color:var(--xg-accent)}
 .xg-assets{overflow:auto;display:flex;scroll-snap-type:x mandatory;border-radius:.65rem;margin:.35rem 0}
+.xg-post-place{display:inline-flex;align-items:center;gap:.3rem;min-height:36px;padding:.25rem;color:var(--xg-accent);overflow-wrap:anywhere}
+.xg-post-place:hover{text-decoration:underline}
 .xg-assets>*,.xg-message img,.xg-message video{display:block;object-fit:contain;min-width:0;max-width:100%;max-height:min(65vh,660px);border-radius:.55rem}
 .xg-assets>*{flex:0 0 100%;width:100%;scroll-snap-align:start;background:var(--xg-bg);aspect-ratio:4/3}
 .xg-media-error{padding:1rem;display:grid;place-content:center;color:var(--xg-muted)}

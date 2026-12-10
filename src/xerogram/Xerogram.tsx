@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft } from 'lucide-react';
+import { Bookmark, Camera, Clapperboard, Compass, Home, MessageCircle, RefreshCw, Settings, UserRound, Send, Image, ChevronLeft, MapPin } from 'lucide-react';
 import AppPicker, { AppIcon } from './AppPicker';
 import { clearCache, forgetPage, mergePage, readCache, reconcileThread, request, restoreThreadDelta, writeCache, XerogramError } from './data';
 import type { Account, Args, Asset, Message, Page, Person, Post, TextRow, Thread } from './data';
@@ -284,6 +284,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {post.user && <button className="xg-person" onClick={() => profile(post.user)}><Avatar person={post.user}/><strong>@{post.user.username}</strong></button>}
       <div className="xg-assets">{(post.items?.length ? post.items : [post]).map((asset, index) =>
         <Media key={index} asset={asset} auto={screen.op === 'reels'} onRefresh={() => void load()} />)}</div>
+      {post.place && <button className="xg-post-place" onClick={() => {
+        if (post.place) show('place', post.place.title, post.place.id);
+      }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}
       {post.caption && <p>{post.caption}</p>}
       <div className="xg-actions">
         {isStory ? <>

@@ -255,6 +255,13 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_media_exposes_only_the_location_tag_name_and_id(self):
+        item = {"id": "77_11", "location": {
+            "pk": 42, "name": "Sample location", "address": "Fixture address", "lat": 1.23, "lng": 4.56,
+        }}
+        self.assertEqual(x.media(item)["place"], {"id": "42", "title": "Sample location"})
+        self.assertIsNone(x.media({"id": "77_11", "location": {"name": "No ID"}})["place"])
+
     def test_location_posts_keep_the_selected_tab_and_cursor(self):
         self.cookie()
         cl = Mock(spec=x.Client)
