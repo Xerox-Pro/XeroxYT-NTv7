@@ -257,12 +257,15 @@ def media(item):
 def feed_media(rows):
     posts = []
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         raw = row.get("media_or_ad") or row.get("media") or row
-        if raw.get("id") and raw.get("user") and not raw.get("ad_id"):
-            try:
-                posts.append(media(extract_media_v1(raw)))
-            except (ValueError, KeyError, TypeError):
-                continue
+        if not isinstance(raw, dict) or not raw.get("id") or not isinstance(raw.get("user"), dict) or raw.get("ad_id"):
+            continue
+        try:
+            posts.append(media(extract_media_v1(raw)))
+        except (ValueError, KeyError, TypeError, AssertionError):
+            continue
     return posts
 
 

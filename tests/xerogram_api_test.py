@@ -72,6 +72,45 @@ class XerogramTest(unittest.TestCase):
         self.assertTrue(all("HttpOnly" in cookie and "Secure" in cookie for cookie in cookies))
         self.assertNotIn("sample-password", "".join(cookies))
 
+    def test_login_restores_instagram_session_and_paginates_feed(self):
+        site_session = "a" * 64
+        self.browser.set_cookie(x.SITE_COOKIE, site_session)
+        account_response = Mock(status_code=200)
+        account_response.json.return_value = {"user": {"id": "site-owner"}}
+
+        def login(client, username, password, verification_code):
+            self.assertEqual((username, password, verification_code), ("sample", "test-password", ""))
+            client.authorization_data = {"ds_user_id": "11"}
+            return True
+
+        def feed(client, reason, max_id):
+            self.assertEqual(client.user_id, 11)
+            self.assertEqual(reason, "paginating" if max_id else "pull_to_refresh")
+            pk = "78" if max_id else "77"
+            valid = {"pk": pk, "id": f"{pk}_11", "code": "example", "taken_at": 1720000000,
+                     "media_type": 1, "user": {"pk": "11", "username": "sample"}}
+            return {"feed_items": [None, {"media": "unsupported"}, {"media": {**valid, "user": {"username": "missing-id"}}},
+                                   {"media": valid}], "next_max_id": "" if max_id else "next"}
+
+        with patch.object(x.requests, "get", return_value=account_response) as site, \
+             patch.object(x.XerogramClient, "login", autospec=True, side_effect=login), \
+             patch.object(x.XerogramClient, "get_timeline_feed", autospec=True, side_effect=feed), \
+             patch.object(x.XerogramClient, "logout", autospec=True) as logout:
+            self.assertEqual(self.post("login", username="sample", password="test-password").json, {"slot": "a"})
+            self.assertEqual(self.post("status").json["accounts"][0]["user"], {"id": "11", "username": "sample"})
+            first = self.post("feed", slot="a")
+            self.assertEqual([item["id"] for item in first.json["items"]], ["77_11"])
+            self.assertEqual(first.json["cursor"], "next")
+            second = self.post("feed", slot="a", cursor=first.json["cursor"])
+            self.assertEqual([item["id"] for item in second.json["items"]], ["78_11"])
+            self.assertEqual(second.json["cursor"], "")
+            self.assertEqual(self.post("logout", slot="a").json, {"ok": True})
+            logout.assert_called_once()
+            self.assertEqual(self.post("status").json["accounts"], [])
+            self.assertEqual(self.post("feed", slot="a").json, {"error": "IG_SESSION"})
+        self.assertEqual(site.call_args.args, ("https://account.example.workers.dev/api/account/session",))
+        self.assertEqual(site.call_args.kwargs["headers"]["Cookie"], x.SITE_COOKIE + "=" + site_session)
+
     def test_new_account_and_media_operations_use_the_connected_client(self):
         self.cookie()
         cl = Mock(spec=x.Client)
