@@ -5,6 +5,8 @@ import {Link, useLocation} from 'react-router-dom';
 import {Bell, Folder, History, Home, LayoutGrid, MessageCircle, PlaySquare, Settings, ShieldCheck, Wrench, X, Zap} from 'lucide-react';
 import './radial-navigation.css';
 
+const navigationOptics = {refraction: 1.35};
+
 export const navigationDialogId = 'xerox-page-navigation';
 
 const primary = [
@@ -91,7 +93,7 @@ export default function RadialNavigation({open, dialogRef, onClose, onHome, curr
         ? <AppPicker compact glass={open && visible} tabIndex={visible ? undefined : -1} />
         : <Link data-glass-host="" to={path} draggable={false} className="radial-navigation-tile" aria-current={currentView === view ? 'page' : undefined}
         tabIndex={visible ? undefined : -1} onClick={event => select(event, view)}>
-        {open && visible && <GlassLayer tint={0.38} pull={false}/>}
+        {open && visible && <GlassLayer tint={0.22} optics={navigationOptics} pull={false}/>}
         <Icon size={20} aria-hidden="true" />
         <span>{label}</span>
         {view === 'messages' && unread > 0 && <span className="radial-navigation-unread" aria-label={`未読 ${unread} 件`}>{unread > 99 ? '99+' : unread}</span>}
@@ -172,7 +174,7 @@ export default function RadialNavigation({open, dialogRef, onClose, onHome, curr
       }}
       >
       <button data-glass-host="" ref={closeButton} autoFocus type="button" className="radial-navigation-close" onClick={onClose} aria-label="ページメニューを閉じる">
-        {open && <GlassLayer tint={0.38} pull={false}/>}
+        {open && <GlassLayer tint={0.22} optics={navigationOptics} pull={false}/>}
         <X size={23} aria-hidden="true" />
       </button>
       {links.map(renderLink)}

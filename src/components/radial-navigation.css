@@ -23,6 +23,9 @@
 
 .radial-navigation {
   --node: clamp(48px, 16vw, 68px);
+  --menu-scrim: rgb(13 12 27 / .16);
+  --menu-glass: color-mix(in srgb, var(--surface-panel, white) 36%, transparent);
+  --menu-glass-hover: color-mix(in srgb, var(--surface-raised, white) 46%, transparent);
   --offset: var(--menu-offset, 12px);
   --rise: var(--menu-top, 10px);
   --radius: min(230px, calc(var(--radial-viewport, 100vw) - var(--offset) - var(--node) - 12px));
@@ -42,8 +45,14 @@
   color: var(--text-primary, #15151a);
 }
 
+html[data-theme=dark] .radial-navigation {
+  --menu-scrim: rgb(0 0 0 / .20);
+  --menu-glass: rgb(22 25 32 / .32);
+  --menu-glass-hover: rgb(36 41 52 / .44);
+}
+
 .radial-navigation::backdrop {
-  background: rgba(13, 12, 27, .63);
+  background: var(--menu-scrim);
 }
 
 .radial-navigation[open]::backdrop {
@@ -78,7 +87,9 @@
   padding: 4px;
   border: 1px solid var(--border-subtle, #dedede);
   border-radius: 50%;
-  background: var(--surface-panel, white);
+  background-color: var(--menu-glass);
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
+  backdrop-filter: blur(5px) saturate(135%);
   color: var(--text-primary, #15151a);
   box-shadow: 0 6px 20px #0e082f33;
   pointer-events: auto;
@@ -112,18 +123,18 @@
 }
 
 .radial-navigation :is(.radial-navigation-tile, .radial-navigation-close):hover {
-  background: var(--surface-raised, #f2f2f2);
+  background-color: var(--menu-glass-hover);
   scale: 1.07;
 }
 
 .radial-navigation-tile[aria-current] {
-  background: #4338ab;
+  background-color: rgb(67 56 171 / .62);
   color: white;
   border-color: #8477ee;
 }
 
 .radial-navigation .radial-navigation-tile[aria-current]:hover {
-  background: #5145bd;
+  background-color: rgb(81 69 189 / .72);
 }
 
 .radial-navigation-unread {

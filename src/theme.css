@@ -9,7 +9,7 @@ html[data-theme=dark] :is(.bg-gray-100,.bg-gray-200,.bg-gray-300,.bg-slate-100,.
 html[data-theme=dark] :is(.text-black,.text-gray-900,.text-gray-800,.text-gray-700,.my-profile,.my-profile-text,.my-section-heading,.my-section h2,.messages-chat-header h2,.messages-empty h2){color:#f1f1f1!important}
 html[data-theme=dark] :is(.text-gray-600,.text-gray-500,.text-gray-400,.messages-thread small,.messages-chat-header p,.google-link-announcement p){color:#aaa!important}
 html[data-theme=dark] :is(.border-gray-50,.border-gray-100,.border-gray-200,.border-gray-300,.border-gray-400,.border-purple-200,.border-indigo-100,.border-indigo-200,.messages-inbox,.messages-chat-header,.messages-tabs,.messages-inbox-footer,.transport-settings,.my-section,.my-section-heading){border-color:#343434!important}
-html[data-theme=dark] :is(input,textarea,select,dialog){background-color:#121212;color:#f1f1f1;border-color:#3b3b3b}
+html[data-theme=dark] :is(input,textarea,select,dialog:not(.radial-navigation)){background-color:#121212;color:#f1f1f1;border-color:#3b3b3b}
 html[data-theme=dark] input::placeholder,html[data-theme=dark] textarea::placeholder{color:#858585;opacity:1}
 html[data-theme=dark] :is(input,select,textarea):focus-visible{outline:2px solid #8ab4f8;outline-offset:2px}
 html[data-theme=dark] .search-input-shell{background:#121212!important;border-color:#303030!important;box-shadow:none}
