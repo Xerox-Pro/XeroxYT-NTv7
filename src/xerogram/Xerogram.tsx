@@ -99,6 +99,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [photos, setPhotos] = useState(false);
   const [postPlace, setPostPlace] = useState<Place | null>(null);
   const [placeResults, setPlaceResults] = useState<Place[] | null>(null);
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [editingPlaceFor, setEditingPlaceFor] = useState('');
   const [group, setGroup] = useState(false);
   const [members, setMembers] = useState<Person[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -299,6 +301,36 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     } catch (error) { setError(describe(error)); }
   }
 
+  function resetPlaceSearch() {
+    setPlaceQuery('');
+    setPlaceResults(null);
+  }
+
+  function placeSearch(onChoose: (place: Place) => void) {
+    return <div>
+      <div className="xg-inbox-tools">
+        <input aria-label="投稿に付ける場所" maxLength={100} placeholder="場所を追加"
+          value={placeQuery} onChange={event => setPlaceQuery(event.target.value)}/>
+        <button type="button" disabled={sending || !placeQuery.trim()} onClick={() => {
+          void action<Page>('search_places', {query:placeQuery.trim()}, result => setPlaceResults(result.items as Place[]));
+        }}>場所を検索</button>
+      </div>
+      {placeResults?.length === 0 && <p role="status">場所が見つかりませんでした。</p>}
+      {placeResults?.map(place => <button className="xg-row" type="button" key={place.id}
+        disabled={sending} onClick={() => onChoose(place)}>
+        <strong>{place.title}</strong> {place.detail && <small>{place.detail}</small>}
+      </button>)}
+    </div>;
+  }
+
+  function changePostPlace(post: Post, place?: Place) {
+    void action('edit_post_location', {id:post.id, location:place?.id || ''}, () => {
+      updateItems(items => (items as Post[]).map(item => item.id === post.id ? {...item, place} : item));
+      setEditingPlaceFor('');
+      resetPlaceSearch();
+    });
+  }
+
   function postCard(post: Post) {
     const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
     const activeStory = screen.op === 'story' || screen.op === 'story_by_id';
@@ -380,9 +412,18 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
                 if (text !== null) void action('edit_post', { id: post.id, text }, () => updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), caption: text } : item)));
               }}>編集</button>
               <button disabled={sending} onClick={() => {
+                resetPlaceSearch();
+                setPhotos(false);
+                setEditingPlaceFor(editingPlaceFor === post.id ? '' : post.id);
+              }}>{editingPlaceFor === post.id ? '場所タグの編集を閉じる' : '場所タグを編集'}</button>
+              {post.place && <button disabled={sending} onClick={() => {
+                if (window.confirm('この投稿から場所タグを外しますか？')) changePostPlace(post);
+              }}>場所タグを外す</button>}
+              <button disabled={sending} onClick={() => {
                 if (window.confirm('Instagramからこの投稿を削除しますか？')) void action('delete_post', { id: post.id }, () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
               }}>削除</button>
             </div>
+            {editingPlaceFor === post.id && placeSearch(place => changePostPlace(post, place))}
           </details>}
         </>}
       </div>
@@ -656,7 +697,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => {
       setPostPlace(null);
-      setPlaceResults(null);
+      setEditingPlaceFor('');
+      resetPlaceSearch();
       setPhotos(!photos);
     }}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op==='stories' && <button className="xg-shortcut" onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリーを見る</button>}
@@ -793,22 +835,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {screen.op === 'feed' && (postPlace ? <div className="xg-actions">
         <span><MapPin size={14} aria-hidden="true"/> {postPlace.title}</span>
         <button type="button" disabled={sending} onClick={() => { setPostPlace(null); setPlaceResults(null); }}>場所タグを外す</button>
-      </div> : <div>
-        <div className="xg-inbox-tools">
-          <input name="placeQuery" aria-label="投稿に付ける場所" maxLength={100} placeholder="場所を追加"/>
-          <button type="button" disabled={sending} onClick={event => {
-            const form = event.currentTarget.form;
-            if (!form) return;
-            const query = String(new FormData(form).get('placeQuery') || '').trim();
-            if (query) void action<Page>('search_places', {query}, result => setPlaceResults(result.items as Place[]));
-          }}>場所を検索</button>
-        </div>
-        {placeResults?.length === 0 && <p role="status">場所が見つかりませんでした。</p>}
-        {placeResults?.map(place => <button className="xg-row" type="button" key={place.id}
-          onClick={() => { setPostPlace(place); setPlaceResults(null); }}>
-          <strong>{place.title}</strong> {place.detail && <small>{place.detail}</small>}
-        </button>)}
-      </div>)}
+      </div> : placeSearch(place => {
+        setPostPlace(place);
+        resetPlaceSearch();
+      }))}
       <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>

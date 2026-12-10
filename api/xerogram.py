@@ -525,12 +525,19 @@ def dispatch(cl, op, body):
         methods = {"like": cl.media_like, "unlike": cl.media_unlike, "save": cl.media_save,
                    "unsave": cl.media_unsave, "delete_post": cl.media_delete}
         return {"ok": methods[op](ident(body))}
-    if op == "edit_post":
+    if op in ("edit_post", "edit_post_location"):
         media_id = ident(body)
-        caption = field(body, "text", 2200, optional=True)
         current = cl.media_info(media_id)
+        if op == "edit_post_location":
+            if "location" not in body:
+                raise Failure("INPUT", 400)
+            location = upload_location(cl, body).get("location")
+            caption = current.caption_text or ""
+        else:
+            caption = field(body, "text", 2200, optional=True)
+            location = current.location
         result = cl.media_edit(media_id, caption=caption, title=current.title or "",
-                               usertags=current.usertags, location=current.location)
+                               usertags=current.usertags, location=location)
         return {"ok": result.get("status") == "ok"}
     if op in ("comments", "comment_replies"):
         media_id = ident(body)

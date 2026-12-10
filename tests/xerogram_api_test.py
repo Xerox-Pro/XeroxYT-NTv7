@@ -285,6 +285,25 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(cl.photo_upload.call_args.args[1], "New post")
         self.assertEqual(cl.photo_upload.call_args.kwargs, {"location": location})
 
+    def test_post_location_can_change_or_clear_without_changing_the_caption(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        current = SimpleNamespace(caption_text="Keep caption", title="Keep title", usertags=[object()])
+        replacement = SimpleNamespace(pk=42)
+        cl.media_info.return_value = current
+        cl.location_info_v1.return_value = replacement
+        cl.media_edit.return_value = {"status": "ok"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            for location in ("42", ""):
+                result = self.post("edit_post_location", slot="a", id="77_11", location=location)
+                self.assertEqual(result.json, {"ok": True})
+            self.assertEqual(self.post("edit_post_location", slot="a", id="77_11").status_code, 400)
+        cl.location_info_v1.assert_called_once_with(42)
+        self.assertEqual([call.kwargs for call in cl.media_edit.call_args_list], [
+            {"caption": "Keep caption", "title": "Keep title", "usertags": current.usertags, "location": replacement},
+            {"caption": "Keep caption", "title": "Keep title", "usertags": current.usertags, "location": None},
+        ])
+
     def test_caption_edit_keeps_the_existing_location_and_account_tags(self):
         self.cookie()
         cl = Mock(spec=x.Client)
