@@ -256,12 +256,22 @@ def media(item):
     tagged_people = {}
     resources = item.get("resources") or []
     for entry in [item, *resources]:
-        for tag in entry.get("usertags") or []:
+        for tag in (entry.get("usertags") or []) + (entry.get("mentions") or []):
             if isinstance(tag, dict) and tag.get("user"):
                 tagged = person(tag["user"])
                 if tagged["id"] and tagged["username"]:
                     tagged_people.setdefault(tagged["id"], tagged)
-    return {"place": place, "taggedPeople": list(tagged_people.values()), "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
+    links = {
+        url for link in item.get("links") or []
+        if isinstance(link, dict) and (url := external_link(link.get("webUri")))
+    }
+    hashtags = {
+        name for tag in item.get("hashtags") or []
+        if isinstance(tag, dict) and isinstance(tag.get("hashtag"), dict)
+        and isinstance(name := tag["hashtag"].get("name"), str) and 0 < len(name) <= 100
+    }
+    return {"place": place, "taggedPeople": list(tagged_people.values()), "storyLinks": sorted(links),
+            "storyHashtags": sorted(hashtags), "id": str(item.get("id") or item.get("pk")), "pk": str(item.get("pk") or ""),
             "caption": item.get("caption_text"), "user": person(item["user"]) if item.get("user") else None,
             "image": media_url(item.get("thumbnail_url")), "video": media_url(item.get("video_url")),
             "items": [{"image": media_url(x.get("thumbnail_url")), "video": media_url(x.get("video_url"))}

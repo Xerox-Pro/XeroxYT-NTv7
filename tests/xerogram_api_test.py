@@ -369,6 +369,16 @@ class XerogramTest(unittest.TestCase):
                 "resources": [{"usertags": [first, second]}, {"usertags": [second]}]}
         self.assertEqual([user["username"] for user in x.media(item)["taggedPeople"]], ["first", "second"])
 
+    def test_story_metadata_includes_mentions_hashtags_and_valid_links(self):
+        row = x.media({
+            "id": "77_11", "mentions": [{"user": {"pk": "22", "username": "sample"}}],
+            "hashtags": [{"hashtag": {"name": "旅行"}}, {"hashtag": {"name": "旅行"}}],
+            "links": [{"webUri": "https://example.com/story"}, {"webUri": "javascript:alert(1)"}],
+        })
+        self.assertEqual([item["id"] for item in row["taggedPeople"]], ["22"])
+        self.assertEqual(row["storyHashtags"], ["旅行"])
+        self.assertEqual(row["storyLinks"], ["https://example.com/story"])
+
     def test_media_exposes_only_the_location_tag_name_and_id(self):
         item = {"id": "77_11", "location": {
             "pk": 42, "name": "Sample location", "address": "Fixture address", "lat": 1.23, "lng": 4.56,

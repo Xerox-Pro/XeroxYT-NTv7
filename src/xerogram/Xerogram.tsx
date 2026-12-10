@@ -361,6 +361,14 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         if (post.place) show('place', post.place.title, post.place.id);
       }}><MapPin size={14} aria-hidden="true"/>{post.place.title}</button>}
       {post.caption && <p>{post.caption}</p>}
+      {isStory && !!post.storyLinks?.length && <ul className="xg-profile-links">
+        {post.storyLinks.map(url => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}
+      </ul>}
+      {isStory && !!post.storyHashtags?.length && <div className="xg-actions">
+        {post.storyHashtags.map(tag => <button key={tag} onClick={() => open({op:'search', label:'検索', args:{query:'#' + tag}})}>
+          #{tag}
+        </button>)}
+      </div>}
       {!!post.taggedPeople?.length && <details className="xg-post-tags">
         <summary>タグ付けされた人 {post.taggedPeople.length}人</summary>
         <div className="xg-actions">{post.taggedPeople.map(person => (
