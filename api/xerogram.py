@@ -543,13 +543,14 @@ def dispatch(cl, op, body):
             raise Failure("INPUT", 400)
         changed = [row for row in messages if row["revision"] != known.get(row["id"])]
         return {**page(changed, raw.get("oldest_cursor")), "order": [row["id"] for row in messages],
-                "title": thread.thread_title, "group": thread.is_group,
+                "title": thread.thread_title, "group": thread.is_group, "callsMuted": thread.vc_muted,
                 "users": [person(item) for item in thread.users],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
-    if op in ("mute_thread", "unmute_thread", "mark_thread_unread", "hide_thread", "rename_thread"):
+    if op in ("mute_thread", "unmute_thread", "mute_calls", "unmute_calls", "mark_thread_unread", "hide_thread", "rename_thread"):
         thread_id = int(ident(body))
         methods = {
             "mute_thread": cl.direct_thread_mute, "unmute_thread": cl.direct_thread_unmute,
+            "mute_calls": cl.direct_thread_mute_video_call, "unmute_calls": cl.direct_thread_unmute_video_call,
             "mark_thread_unread": cl.direct_thread_mark_unread, "hide_thread": cl.direct_thread_hide,
         }
         if op == "rename_thread":

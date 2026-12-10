@@ -576,6 +576,16 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       }})}>メンバーを追加</button>}
       <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
       <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>
+      {typeof page?.callsMuted === 'boolean' && <button disabled={sending} aria-pressed={page.callsMuted} onClick={() => {
+        const callsMuted = !page.callsMuted;
+        void action(callsMuted ? 'mute_calls' : 'unmute_calls', {id:args.id}, () => {
+          const current = status.current.page;
+          if (!current) return;
+          const updated = {...current, callsMuted};
+          install(updated);
+          void writeCache(account, screen.op, args, updated);
+        });
+      }}>{page.callsMuted ? '通話通知のミュートを解除' : '通話通知をミュート'}</button>}
       <button disabled={sending} onClick={() => void action('mark_thread_unread', {id:args.id}, back)}>未読にする</button>
       <button disabled={sending} onClick={() => {
         const title=window.prompt('会話名',page?.title || screen.label);

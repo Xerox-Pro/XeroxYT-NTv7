@@ -263,6 +263,19 @@ class XerogramTest(unittest.TestCase):
             self.assertEqual(self.post("remove_profile_link", slot="a", id="24_25").status_code, 400)
         cl.remove_bio_links.assert_called_once_with([23])
 
+    def test_call_notifications_use_separate_mute_methods(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.direct_thread_mute_video_call.return_value = True
+        cl.direct_thread_unmute_video_call.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("mute_calls", slot="a", id="44").json, {"ok": True})
+            self.assertEqual(self.post("unmute_calls", slot="a", id="44").json, {"ok": True})
+        cl.direct_thread_mute_video_call.assert_called_once_with(44)
+        cl.direct_thread_unmute_video_call.assert_called_once_with(44)
+        cl.direct_thread_mute.assert_not_called()
+        cl.direct_thread_unmute.assert_not_called()
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)
