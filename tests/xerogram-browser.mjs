@@ -128,7 +128,20 @@ try {
   assert.equal(sendResponse.status(), 200);
   assert.equal((await sendResponse.json()).id, '8');
   await page.getByText('Fixture reply', { exact: true }).waitFor();
-  console.log('Xerogram browser integration passed, including authentication, photo upload and a DM reply.');
+  await page.getByRole('button', { name: 'マイページ', exact: true }).first().click();
+  await page.getByRole('button', { name: '通知', exact: true }).click();
+  const unread = page.getByRole('img', { name: '未読', exact: true });
+  await unread.waitFor();
+  assert.equal(await unread.count(), 1);
+  const markSeen = page.getByRole('button', { name: 'すべて既読にする', exact: true });
+  const marked = page.waitForResponse(response =>
+    response.url() === endpoint && response.request().postDataJSON()?.op === 'mark_notifications_seen');
+  await markSeen.click();
+  assert.equal((await marked).status(), 200);
+  await unread.waitFor({ state: 'detached' });
+  await markSeen.waitFor({ state: 'detached' });
+  await page.getByText('Fixture notification', { exact: true }).waitFor();
+  console.log('Xerogram browser integration passed for authentication, photo upload, DM reply and notification read state.');
 } finally {
   try {
     await browser?.close();

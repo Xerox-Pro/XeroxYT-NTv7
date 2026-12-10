@@ -54,6 +54,24 @@ def stories(client):
     assert client.user_id == 33
     return {"tray": []}
 
+def profile(client, user_id):
+    assert str(client.user_id) == user_id == "33"
+    return {"pk": "33", "username": "sample"}
+
+def profile_media(client, user_id, amount, end_cursor):
+    assert str(client.user_id) == user_id == "33"
+    return [], ""
+
+notifications_seen = False
+
+def news_inbox(client, mark_as_seen):
+    global notifications_seen
+    assert client.user_id == 33
+    if mark_as_seen:
+        notifications_seen = True
+    entry = {"pk": "1", "args": {"text": "Fixture notification"}}
+    return {"old_stories" if notifications_seen else "new_stories": [entry]}
+
 seen_messages = set()
 
 def received_message():
@@ -107,6 +125,9 @@ def frontend(route=""):
 with patch.object(service.requests, "get", side_effect=site_session), \
      patch.object(service.XerogramClient, "login", login), \
      patch.object(service.XerogramClient, "get_timeline_feed", feed), \
+     patch.object(service.XerogramClient, "user_info_v1", profile), \
+     patch.object(service.XerogramClient, "user_medias_paginated_v1", profile_media), \
+     patch.object(service.XerogramClient, "news_inbox_v1", news_inbox), \
      patch.object(service.XerogramClient, "get_reels_tray_feed", stories), \
      patch.object(service.XerogramClient, "photo_upload", upload_photo), \
      patch.object(service.XerogramClient, "direct_threads_chunk", inbox), \
