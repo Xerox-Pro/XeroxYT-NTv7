@@ -1023,6 +1023,19 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 429)
                 self.assertEqual(response.headers["Retry-After"], "120")
 
+    def test_verification_code_requires_a_live_challenge_for_the_same_user(self):
+        instance = x.client()
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(
+            x, "client", return_value=instance
+        ) as factory, patch.object(instance, "login", side_effect=x.ig.TwoFactorRequired("Verification")) as login:
+            expired = self.post("login", username="sample", password="mock", code="123456")
+            self.assertEqual(expired.json, {"error": "VERIFY_EXPIRED"})
+            factory.assert_not_called()
+            self.assertEqual(self.post("login", username="sample", password="mock").json["error"], "TWO_FACTOR")
+            mismatch = self.post("login", username="other", password="mock", code="123456")
+            self.assertEqual(mismatch.json, {"error": "VERIFY_EXPIRED"})
+        login.assert_called_once_with("sample", "mock", verification_code="")
+
     def test_two_factor_uses_standard_login_with_password_and_code(self):
         initial, restored = x.client(), x.client()
         challenge = x.ig.TwoFactorRequired("verification required")
@@ -1063,8 +1076,10 @@ class XerogramTest(unittest.TestCase):
         error = x.ig.BadPassword("sensitive upstream detail", response=Mock(status_code=400))
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(
             x, "client", return_value=instance
-        ), patch.object(instance, "login", side_effect=error), self.assertLogs(x.app.logger, "WARNING") as logs:
-            response = self.post("login", username="private_user", password="private_password", code="123456")
+        ), patch.object(instance, "login", side_effect=[x.ig.TwoFactorRequired("Verification"), error]):
+            self.assertEqual(self.post("login", username="private_user", password="private_password").json["error"], "TWO_FACTOR")
+            with self.assertLogs(x.app.logger, "WARNING") as logs:
+                response = self.post("login", username="private_user", password="private_password", code="123456")
         self.assertEqual(response.json, {"error": "LOGIN_FAILED"})
         entry, = logs.output
         self.assertIn("stage=instagram_code result=LOGIN_FAILED http=401 error_type=BadPassword upstream_http=400", entry)

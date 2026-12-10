@@ -1071,8 +1071,8 @@ def xerogram():
             username = field(body, "username", 30, r"[A-Za-z0-9_.]+")
             code = field(body, "code", 8, r"(?:[0-9]{6}|[0-9]{8})", optional=True)
             pending = load(key, binding, "verify") if code else None
-            if pending and pending["username"].casefold() != username.casefold():
-                pending = None
+            if code and (not pending or pending["username"].casefold() != username.casefold()):
+                raise Failure("VERIFY_EXPIRED", 409)
             password = field(body, "password", 512)
             cl = client(pending["settings"] if pending else None)
             existing = [(slot, load(key, binding, slot)) for slot in SLOTS]
@@ -1093,14 +1093,9 @@ def xerogram():
                 g.xerogram_result = "VERIFY_REJECTED" if code else "TWO_FACTOR"
                 response = jsonify(error=g.xerogram_result, passwordRequired=True)
                 response.status_code = 409
-                try:
-                    return set_session(response, key, binding, "verify", {
-                        "username": username, "settings": cl.get_settings(),
-                    }, 300)
-                except Failure as failure:
-                    if failure.code != "SESSION_SIZE":
-                        raise
-                    return response
+                return set_session(response, key, binding, "verify", {
+                    "username": username, "settings": cl.get_settings(),
+                }, 300)
             except ig.ClientNeedsUpgradeError as error:
                 record_login_error(error)
                 raise Failure("IG_CLIENT_UPGRADE", 409) from None
