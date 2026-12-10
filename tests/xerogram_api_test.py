@@ -259,6 +259,7 @@ class XerogramTest(unittest.TestCase):
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
             response = self.post("archived_stories", slot="a", cursor="previous")
         self.assertEqual(response.json["items"][0]["id"], "77_11")
+        self.assertEqual(response.json["items"][0]["publishedAt"], "2024-07-03T09:46:40Z")
         self.assertIsNone(response.json["items"][0]["expires"])
         self.assertEqual(response.json["cursor"], "older")
         cl.archive_story_days_paginated_v1.assert_called_once_with(end_cursor="previous", include_memories=False)

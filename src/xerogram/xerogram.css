@@ -358,3 +358,5 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-account-info { display: grid; gap: .3rem; margin-block: .7rem 0; }
 .xg-account-info > div { display: flex; flex-wrap: wrap; gap: .2rem .75rem; justify-content: space-between; }
 .xg-account-info dd { margin: 0; font-weight: 600; }
+
+.xg-archive-day h3 { margin: .8rem .35rem .55rem; font-size: .9rem; font-weight: 700; color: var(--xg-muted); }

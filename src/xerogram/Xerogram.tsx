@@ -783,6 +783,21 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       </div>;
     });
     if (screen.op === 'profile' || (screen.op === 'search' && String(args.query).startsWith('#'))) return gallery(rows as Post[]);
+    if (screen.op === 'archived_stories') {
+      const days = new Map<string, Post[]>();
+      const format = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'long' });
+      for (const post of rows as Post[]) {
+        const timestamp = Date.parse(post.publishedAt || '');
+        const label = Number.isFinite(timestamp) ? format.format(timestamp) : '日付不明';
+        const stories = days.get(label) || [];
+        stories.push(post);
+        days.set(label, stories);
+      }
+      return [...days].map(([day, stories]) => <section className="xg-archive-day" key={day}>
+        <h3>{day}</h3>
+        {stories.map(postCard)}
+      </section>);
+    }
     return rows.map(row => postCard(row as Post));
   }
 
