@@ -23,7 +23,7 @@ from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
 from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
-from instagrapi.types import StoryHashtag, StoryLink, StoryLocation, StoryMention, StoryPoll
+from instagrapi.types import StoryHashtag, StoryLink, StoryLocation, StoryMention, StoryPoll, Usertag
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -378,6 +378,15 @@ def upload_location(cl, body):
     return {"location": cl.location_info_v1(int(location_id))} if location_id else {}
 
 
+def upload_usertag(cl, body):
+    username = field(body, "taggedUsername", 31, r"@?[A-Za-z0-9_.]{1,30}", optional=True).removeprefix("@")
+    if not username:
+        return {}
+    user = cl.user_info_by_username_v1(username)
+    return {"usertags": [Usertag(user=as_dict(user), x=0.5, y=0.5)]}
+
+
+
 def upload_photo(cl, op, body):
     photos = body.get("photos")
     max_count = 6 if op == "upload_post" else 1
@@ -409,8 +418,8 @@ def upload_photo(cl, op, body):
         caption = field(body, "text", 2200, optional=True)
         if op == "upload_story":
             return media(cl.photo_upload_to_story(paths[0], caption=caption, **story_upload_options(cl, body)))
-        location = upload_location(cl, body)
-        result = cl.photo_upload(paths[0], caption, **location) if len(paths) == 1 else cl.album_upload(paths, caption, **location)
+        options = {**upload_location(cl, body), **upload_usertag(cl, body)}
+        result = cl.photo_upload(paths[0], caption, **options) if len(paths) == 1 else cl.album_upload(paths, caption, **options)
         return media(result)
 
 
@@ -443,6 +452,8 @@ def upload_video(cl, op, body):
         options = upload_location(cl, body) if op == "upload_video" else {}
         if op == "upload_story_video":
             options = story_upload_options(cl, body)
+        else:
+            options.update(upload_usertag(cl, body))
         return media(method(path, caption, thumbnail=cover, **options))
 
 

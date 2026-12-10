@@ -380,18 +380,22 @@ class XerogramTest(unittest.TestCase):
         cl = Mock(spec=x.Client)
         location = SimpleNamespace(pk=42)
         cl.location_info_v1.return_value = location
+        cl.user_info_by_username_v1.return_value = {"pk": "22", "username": "friend"}
         cl.photo_upload.return_value = {"pk": "77", "id": "77_11"}
         image = BytesIO()
         Image.new("RGB", (16, 16)).save(image, "JPEG")
         photos = [base64.b64encode(image.getvalue()).decode()]
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
-            response = self.post("upload_post", slot="a", photos=photos, location="42", text="New post")
+            response = self.post("upload_post", slot="a", photos=photos, location="42", text="New post", taggedUsername="@friend")
             self.assertEqual(response.json["id"], "77_11")
             self.assertEqual(self.post("upload_post", slot="a", photos=photos, location="42_11").status_code, 400)
         cl.location_info_v1.assert_called_once_with(42)
         cl.photo_upload.assert_called_once()
         self.assertEqual(cl.photo_upload.call_args.args[1], "New post")
-        self.assertEqual(cl.photo_upload.call_args.kwargs, {"location": location})
+        self.assertEqual(cl.photo_upload.call_args.kwargs["location"], location)
+        tag, = cl.photo_upload.call_args.kwargs["usertags"]
+        self.assertEqual(tag.user.pk, "22")
+        cl.user_info_by_username_v1.assert_called_once_with("friend")
 
     def test_post_location_can_change_or_clear_without_changing_the_caption(self):
         self.cookie()

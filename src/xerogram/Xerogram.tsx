@@ -309,6 +309,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       await action<Message | Post>(op, {
         ...uploadData, text: values.get('caption') || '', id: args.id,
         location: ['feed', 'stories'].includes(screen.op) ? postPlace?.id : undefined,
+        taggedUsername: String(values.get('taggedUsername') || '').trim() || undefined,
         ...(screen.op === 'stories' ? {
           link: String(values.get('storyLink') || '').trim(),
           mention: String(values.get('storyMention') || '').trim(),
@@ -905,6 +906,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {photos && <form className="xg-compose" onSubmit={upload}>
       <input name="photos" type="file" accept={singlePhoto ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : ownHighlight ? 'カバー写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
       {!thread && !singlePhoto && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
+      {['feed', 'reels'].includes(screen.op) && <input name="taggedUsername" maxLength={31}
+        placeholder="@タグ付けするユーザー（任意）" aria-label="タグ付けするユーザー"/>}
       {screen.op === 'stories' && <>
         <input name="storyLink" type="url" maxLength={2048} placeholder="リンク（任意）" aria-label="ストーリーに付けるリンク"/>
         <input name="storyMention" maxLength={31} placeholder="@ユーザー名（任意）" aria-label="ストーリーのメンション"/>
