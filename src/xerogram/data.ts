@@ -37,6 +37,8 @@ const errors: Record<string, string> = {
   IG_CLIENT_UPGRADE: 'InstagramがXerogramのログイン方式を拒否しました。現在の接続ライブラリでは認証を続けられません。',
   IG_LOGIN_UPSTREAM: 'Instagramの認証APIに接続できませんでした。少し時間をおいてからお試しください。',
   INTERNAL: 'Xerogramのサーバーでエラーが発生しました。',
+  API_UNAVAILABLE: 'XerogramのAPIに接続できませんでした。',
+  API_TIMEOUT: 'XerogramのAPIから時間内に応答がありませんでした。',
   UPSTREAM: 'Instagramとの通信に失敗しました。時間をおいてお試しください。',
 };
 
@@ -68,9 +70,12 @@ export function request<T>(op: string, args: Args = {}, dedupe = false): Promise
     const remaining = Math.ceil((Math.max(blockedUntil.all, blockedUntil[scope]) - Date.now()) / 1000);
     if (remaining > 0) throw new XerogramError('RATE_LIMIT', true, remaining);
     if (!navigator.onLine) throw new Error('オフラインです。保存済みのデータを表示できます。');
+    const timeout = AbortSignal.timeout(45000);
     const response = await fetch('/api/xerogram', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(45000),
+      headers: { 'Content-Type': 'application/json' }, body, signal: timeout,
+    }).catch(() => {
+      throw new XerogramError(timeout.aborted ? 'API_TIMEOUT' : 'API_UNAVAILABLE');
     });
     const data = await response.json().catch(() => null);
     if (response.status === 429) {
@@ -79,7 +84,10 @@ export function request<T>(op: string, args: Args = {}, dedupe = false): Promise
       blockedUntil[retryScope] = Math.max(blockedUntil[retryScope], Date.now() + 1000 * retryAfter);
       throw new XerogramError('RATE_LIMIT', true, retryAfter);
     }
-    if (!response.ok || !data) throw new XerogramError(data?.error || 'UPSTREAM', data?.passwordRequired !== false);
+    if (!response.ok || !data) {
+      const apiError = response.status === 504 || timeout.aborted ? 'API_TIMEOUT' : 'API_UNAVAILABLE';
+      throw new XerogramError(data?.error || apiError, data?.passwordRequired !== false);
+    }
     return data as T;
   }).finally(() => {
     const next = queue.shift();
