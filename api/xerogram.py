@@ -519,7 +519,12 @@ def dispatch(cl, op, body):
                    "unsave": cl.media_unsave, "delete_post": cl.media_delete}
         return {"ok": methods[op](ident(body))}
     if op == "edit_post":
-        return {"ok": bool(cl.media_edit(ident(body), caption=field(body, "text", 2200, optional=True)))}
+        media_id = ident(body)
+        caption = field(body, "text", 2200, optional=True)
+        current = cl.media_info(media_id)
+        result = cl.media_edit(media_id, caption=caption, title=current.title or "",
+                               usertags=current.usertags, location=current.location)
+        return {"ok": result.get("status") == "ok"}
     if op in ("comments", "comment_replies"):
         media_id = ident(body)
         if op == "comment_replies":

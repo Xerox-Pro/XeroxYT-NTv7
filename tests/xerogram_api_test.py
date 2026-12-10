@@ -267,6 +267,19 @@ class XerogramTest(unittest.TestCase):
                 self.assertEqual(self.post("save_to_collection", slot="a", id="77_11", collection=invalid).status_code, 400)
         cl.media_save.assert_called_once_with("77_11", collection_pk=45)
 
+    def test_caption_edit_keeps_the_existing_location_and_account_tags(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        existing = SimpleNamespace(usertags=[object()], location=object(), title="Existing title")
+        cl.media_info.return_value = existing
+        cl.media_edit.return_value = {"status": "ok"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("edit_post", slot="a", id="77_11", text="New caption")
+        self.assertEqual(response.json, {"ok": True})
+        cl.media_info.assert_called_once_with("77_11")
+        cl.media_edit.assert_called_once_with("77_11", caption="New caption", title="Existing title",
+                                             usertags=existing.usertags, location=existing.location)
+
     def test_media_deduplicates_account_tags_across_carousel_images(self):
         first = {"user": {"pk": "22", "username": "first"}}
         second = {"user": {"pk": "33", "username": "second"}}
