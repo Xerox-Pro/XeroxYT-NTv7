@@ -481,6 +481,12 @@ def dispatch(cl, op, body):
         ][:30])
     if op == "approve_chat":
         return {"ok": bool(cl.direct_pending_approve(int(field(body, "id", 100, r"[0-9]+"))))}
+    if op in ("share_profile", "share_story"):
+        thread_id = int(field(body, "thread", 100, r"[0-9]+"))
+        target = field(body, "id", 100, r"[0-9]+") if op == "share_profile" else ident(body)
+        method = cl.direct_profile_share if op == "share_profile" else cl.direct_story_share
+        method(target, thread_ids=[thread_id])
+        return {"ok": True}
     if op == "share_post":
         thread_id = int(field(body, "thread", 100, r"[0-9]+"))
         media_type = field(body, "type", 10, r"(photo|video)")

@@ -275,6 +275,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {post.caption && <p>{post.caption}</p>}
       <div className="xg-actions">
         {isStory ? <>
+          {screen.op === 'story' && <button onClick={() => open({
+            op:'share_post_targets', label:'ストーリーをDMで共有', args:{id:post.id, kind:'story'},
+          })}>DMで共有</button>}
           {screen.op === 'story' && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
           {screen.op !== 'archived_stories' && <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>}
           {['story', 'archived_stories'].includes(screen.op) && post.user?.id===account.user.id && <button onClick={() => open({
@@ -373,7 +376,12 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       const row = item as Thread;
       return <button className="xg-row xg-inbox-row" key={row.id} disabled={sending} onClick={() => {
         const title=row.title || row.person?.username || 'この会話';
-        if(window.confirm(title+'に投稿を共有しますか？'))void action('share_post',{id:args.id,type:args.type,thread:row.id},back);
+        const kind = args.kind;
+        const operation = kind === 'profile' ? 'share_profile' : kind === 'story' ? 'share_story' : 'share_post';
+        const subject = kind === 'profile' ? 'プロフィール' : kind === 'story' ? 'ストーリー' : '投稿';
+        if (window.confirm(title + 'に' + subject + 'を共有しますか？')) {
+          void action(operation, {id:args.id, type:args.type, thread:row.id}, back);
+        }
       }}><Avatar person={row.person}/><strong>{row.title || row.person?.username || 'チャット'}</strong></button>;
     });
     if (screen.op === 'search_places') return rows.map(item => {
@@ -585,6 +593,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           <button onClick={() => show('highlights', 'ハイライト', page.user.id)}>ハイライト</button>
           <button onClick={() => show('user_reels', 'リール', page.user.id)}>リール</button>
           <button onClick={() => show('tagged', 'タグ付けされた投稿', page.user.id)}>タグ付け</button>
+          <button onClick={() => open({
+            op:'share_post_targets', label:'プロフィールをDMで共有', args:{id:page.user.id, kind:'profile'},
+          })}>DMで共有</button>
           {account.user.id === page.user.id ? <>
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>

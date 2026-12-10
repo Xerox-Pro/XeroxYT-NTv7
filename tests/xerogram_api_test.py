@@ -177,6 +177,17 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(response.json["items"], [{"id": "4", "thread": "44", "title": "Chat", "text": "matching message"}])
         cl.direct_message_search.assert_called_once_with("matching")
 
+    def test_profile_and_story_shares_validate_target_and_recipient(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("share_profile", slot="a", id="11", thread="44").json, {"ok": True})
+            self.assertEqual(self.post("share_story", slot="a", id="77_11", thread="44").json, {"ok": True})
+            self.assertEqual(self.post("share_profile", slot="a", id="77_11", thread="44").status_code, 400)
+            self.assertEqual(self.post("share_story", slot="a", id="77_11", thread="44_55").status_code, 400)
+        cl.direct_profile_share.assert_called_once_with("11", thread_ids=[44])
+        cl.direct_story_share.assert_called_once_with("77_11", thread_ids=[44])
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)
