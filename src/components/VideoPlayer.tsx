@@ -1439,7 +1439,6 @@ export default function VideoPlayer({
                       className="flex items-center gap-1.5 rounded-r-full px-3 py-1.5 text-xs font-semibold text-gray-800 transition-colors hover:bg-gray-200"
                     >
                       <MonitorPlay size={15} aria-hidden="true" />
-                      <span>プレイヤー変更</span>
                       <ChevronDown size={12} aria-hidden="true" />
                     </GlassControl>
                   </DropdownMenu.Trigger>
@@ -1453,6 +1452,9 @@ export default function VideoPlayer({
                         [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:rounded-xl [&_[role=menuitem]]:px-3
                         [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:outline-none [&_[data-highlighted]]:bg-current/10"
                     >
+                      <DropdownMenu.Label className="px-3 pb-1 pt-1.5 text-xs font-semibold text-gray-500 dark:text-neutral-400">
+                        プレイヤー変更
+                      </DropdownMenu.Label>
                       <DropdownMenu.Item onSelect={()=>choosePlayer('embed')}>
                         埋め込み
                         {!streaming&&<Check size={14} className="ml-auto" aria-label="選択中" />}
