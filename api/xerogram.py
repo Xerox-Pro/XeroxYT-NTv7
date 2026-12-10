@@ -11,7 +11,8 @@ import re
 import time
 import zlib
 from collections import OrderedDict
-from datetime import timedelta
+from datetime import timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -59,6 +60,23 @@ def rate(key, count, seconds):
             retry_after = max(1, math.ceil(seconds - (now - events[0])))
             raise Failure("RATE_LIMIT", 429, retry_after=retry_after, retry_scope=key[0])
         events.append(now)
+
+
+def upstream_retry_delay(error):
+    response = getattr(error, "response", None)
+    if response is None:
+        return 60
+    value = response.headers.get("Retry-After", "").strip()
+    if re.fullmatch(r"[0-9]{1,9}", value):
+        return max(1, min(86400, int(value)))
+    try:
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        seconds = math.ceil(date.timestamp() - time.time())
+    except (ValueError, OverflowError, OSError):
+        return 60
+    return max(1, min(86400, seconds))
 
 
 def setting_key():
@@ -1085,7 +1103,7 @@ def xerogram():
         raise
     except (ig.PleaseWaitFewMinutes, ig.RateLimitError, ig.FeedbackRequired) as error:
         record_login_error(error)
-        raise Failure("RATE_LIMIT", 429) from None
+        raise Failure("RATE_LIMIT", 429, retry_after=upstream_retry_delay(error)) from None
     except (ig.ChallengeRequired, ig.CaptchaChallengeRequired) as error:
         record_login_error(error)
         raise Failure("CHALLENGE", 409) from None

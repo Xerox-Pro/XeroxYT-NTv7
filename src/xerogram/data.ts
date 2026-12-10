@@ -68,7 +68,7 @@ export function request<T>(op: string, args: Args = {}, dedupe = false): Promise
   }).then(async () => {
     const scope = op === 'login' ? 'login' : uploadOperations.has(op) ? 'upload' : 'all';
     const remaining = Math.ceil((Math.max(blockedUntil.all, blockedUntil[scope]) - Date.now()) / 1000);
-    if (remaining > 0) throw new XerogramError('RATE_LIMIT', true, remaining);
+    if (remaining > 0 && op !== 'status' && op !== 'logout') throw new XerogramError('RATE_LIMIT', true, remaining);
     if (!navigator.onLine) throw new Error('オフラインです。保存済みのデータを表示できます。');
     const timeout = AbortSignal.timeout(45000);
     const response = await fetch('/api/xerogram', {
@@ -79,7 +79,8 @@ export function request<T>(op: string, args: Args = {}, dedupe = false): Promise
     });
     const data = await response.json().catch(() => null);
     if (response.status === 429) {
-      const retryAfter = Math.max(1, Number(response.headers.get('Retry-After')) || 60);
+      const delay = Number(response.headers.get('Retry-After'));
+      const retryAfter = Number.isSafeInteger(delay) && delay > 0 ? Math.min(delay, 86400) : 60;
       const retryScope = data?.retryScope === 'login' ? 'login' : data?.retryScope === 'upload' ? 'upload' : 'all';
       blockedUntil[retryScope] = Math.max(blockedUntil[retryScope], Date.now() + 1000 * retryAfter);
       throw new XerogramError('RATE_LIMIT', true, retryAfter);

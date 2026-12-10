@@ -955,6 +955,21 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.headers.get("Retry-After"), "60")
 
+    def test_instagram_retry_after_supports_seconds_and_http_dates(self):
+        self.cookie()
+        for header in ("120", "Thu, 01 Jan 1970 00:02:00 GMT"):
+            with self.subTest(header=header):
+                upstream = x.requests.Response()
+                upstream.status_code = 429
+                upstream.headers["Retry-After"] = header
+                error = x.ig.RateLimitError(response=upstream)
+                with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(
+                    x, "dispatch", side_effect=error
+                ), patch.object(x.time, "time", return_value=0):
+                    response = self.post("feed", slot="a")
+                self.assertEqual(response.status_code, 429)
+                self.assertEqual(response.headers["Retry-After"], "120")
+
     def test_two_factor_uses_standard_login_with_password_and_code(self):
         initial, restored = x.client(), x.client()
         challenge = x.ig.TwoFactorRequired("verification required")
