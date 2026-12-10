@@ -441,7 +441,7 @@ export default function VideoPlayer({
   useEffect(()=>{
     const video=nativeVideoRef.current;
     if(!video||!streaming||streamError||!streamSource?.hls)return;
-    return attachHls(video,streamSource.url,()=>setStreamError('HLSを再生できませんでした。'),playerPreferences.quality);
+    return attachHls(video,streamSource.url,()=>setStreamError('配信元からHLSを直接再生できませんでした。'),playerPreferences.quality);
   },[streamSource,streaming,streamError,playerPreferences.quality]);
   useEffect(()=>{setDownloadStatus('');},[videoId]);
   const recordNative=(media:HTMLVideoElement)=>{
@@ -1264,7 +1264,7 @@ export default function VideoPlayer({
               onEnded={e=>{recordNative(e.currentTarget);playerStateRef.current=0;setIsPlaying(false);playbackEndCallback.current();}}
               onVolumeChange={e=>{volumeRef.current=e.currentTarget.volume*100;if(e.currentTarget.muted!==isMutedRef.current)setIsMuted(e.currentTarget.muted);}}
               onRateChange={e=>{playbackRateRef.current=e.currentTarget.playbackRate;}}
-              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError('動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />{streamSource.audioUrl&&<audio key={streamSource.audioUrl} ref={nativeAudioRef} src={streamSource.audioUrl} preload="auto" hidden/>}
+              onError={()=>{setIsPlaying(false);playerStateRef.current=2;setStreamError(streamSource.hls ? '配信元からHLSを直接再生できませんでした。' : '動画を直接再生できませんでした。URLの期限や配信側の制限をご確認ください。');}} />{streamSource.audioUrl&&<audio key={streamSource.audioUrl} ref={nativeAudioRef} src={streamSource.audioUrl} preload="auto" hidden/>}
               {isMuted&&<button type="button" onClick={()=>{changeMute(false);void nativeVideoRef.current?.play().catch(()=>{});}}
                 className="absolute left-3 top-3 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/30 bg-black/75 px-3 text-xs font-semibold text-white backdrop-blur-md hover:bg-black">
                 <Volume2 size={16} aria-hidden="true" />音声をオン
@@ -1273,8 +1273,13 @@ export default function VideoPlayer({
           ) : <div className="w-full h-full flex flex-col items-center justify-center text-white gap-3 p-4 text-center">
              {!streamError&&<Loader2 className="w-8 h-8 animate-spin text-red-500"/>}
              <p role="status" className="text-sm">{streamError||'ストリーミングURLを取得中…'}</p>
-             {streamError&&<button type="button" className="rounded-full border border-white/50 px-4 py-2 text-sm" onClick={()=>{setStreamError('');setStreamRevision(value=>value+1);}}>再試行</button>}
-             <button type="button" className="rounded-full bg-white text-black px-4 py-2 text-sm" onClick={()=>choosePlayer('embed')}>埋め込みで再生</button>
+             <div className="flex flex-wrap justify-center gap-2">
+               {streamError&&<button type="button" className="rounded-full border border-white/50 px-4 py-2 text-sm" onClick={()=>{setStreamError('');setStreamRevision(value=>value+1);}}>再試行</button>}
+               {streamError&&streamSource?.hls&&availableManifest?.tracks.length>0&&<button type="button"
+                 className="rounded-full border border-white/50 px-4 py-2 text-sm"
+                 onClick={()=>{setStreamError('');setPreferHls(false);}}>通常のストリーミング</button>}
+               <button type="button" className="rounded-full bg-white text-black px-4 py-2 text-sm" onClick={()=>choosePlayer('embed')}>埋め込みで再生</button>
+             </div>
            </div>) : iframeUrl ? (
             <iframe
               ref={iframeRef}
