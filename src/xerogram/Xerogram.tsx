@@ -355,24 +355,27 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           <button onClick={() => open({op:'collection_targets', label:'保存先のコレクション', args:{id:post.id}})}>
             コレクションに保存
           </button>
-          {post.user?.id === account.user.id && <>
-            <button disabled={sending} onClick={() => {
-              const restore = screen.op === 'archived_posts';
-              if (window.confirm(restore ? 'この投稿をプロフィールに戻しますか？' : 'この投稿をアーカイブしますか？')) {
-                void action(restore ? 'restore_post' : 'archive_post', {id:post.id},
-                  () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
-              }
-            }}>{screen.op === 'archived_posts' ? 'プロフィールに戻す' : 'アーカイブ'}</button>
-            <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('pin_post', {id:post.pk})}>固定</button>
-            <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('unpin_post', {id:post.pk})}>固定解除</button>
-            <button disabled={sending} onClick={() => {
-              const text = window.prompt('キャプションを編集', post.caption || '');
-              if (text !== null) void action('edit_post', { id: post.id, text }, () => updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), caption: text } : item)));
-            }}>編集</button>
-            <button disabled={sending} onClick={() => {
-              if (window.confirm('Instagramからこの投稿を削除しますか？')) void action('delete_post', { id: post.id }, () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
-            }}>削除</button>
-          </>}
+          {post.user?.id === account.user.id && <details className="xg-post-management">
+            <summary><Settings size={14} aria-hidden="true"/> 投稿の管理</summary>
+            <div className="xg-actions">
+              <button disabled={sending} onClick={() => {
+                const restore = screen.op === 'archived_posts';
+                if (window.confirm(restore ? 'この投稿をプロフィールに戻しますか？' : 'この投稿をアーカイブしますか？')) {
+                  void action(restore ? 'restore_post' : 'archive_post', {id:post.id},
+                    () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
+                }
+              }}>{screen.op === 'archived_posts' ? 'プロフィールに戻す' : 'アーカイブ'}</button>
+              <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('pin_post', {id:post.pk})}>固定</button>
+              <button disabled={sending || screen.op === 'archived_posts'} onClick={() => void action('unpin_post', {id:post.pk})}>固定解除</button>
+              <button disabled={sending} onClick={() => {
+                const text = window.prompt('キャプションを編集', post.caption || '');
+                if (text !== null) void action('edit_post', { id: post.id, text }, () => updateItems(items => items.map(item => (item as Post).id === post.id ? { ...(item as Post), caption: text } : item)));
+              }}>編集</button>
+              <button disabled={sending} onClick={() => {
+                if (window.confirm('Instagramからこの投稿を削除しますか？')) void action('delete_post', { id: post.id }, () => updateItems(items => items.filter(item => (item as Post).id !== post.id)));
+              }}>削除</button>
+            </div>
+          </details>}
         </>}
       </div>
     </article>;

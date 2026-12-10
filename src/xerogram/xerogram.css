@@ -55,6 +55,11 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-assets{overflow:auto;display:flex;scroll-snap-type:x mandatory;border-radius:.65rem;margin:.35rem 0}
 .xg-post-place{display:inline-flex;align-items:center;gap:.3rem;min-height:36px;padding:.25rem;color:var(--xg-accent);overflow-wrap:anywhere}
 .xg-post-place:hover{text-decoration:underline}
+.xg-post-management{max-width:100%}
+.xg-post-management[open]{flex:1 0 100%}
+.xg-post-management summary{display:flex;align-items:center;gap:.3rem;width:fit-content;min-height:36px;padding:.35rem .65rem;color:var(--xg-accent);border-radius:.55rem;font-size:.84rem;cursor:pointer}
+.xg-post-management summary:hover,.xg-post-management[open] summary{background:var(--xg-soft)}
+.xg-post-management > .xg-actions{padding:.35rem 0}
 .xg-post-tags{margin:.25rem 0}
 .xg-post-tags summary{width:fit-content;padding:.35rem .25rem;color:var(--xg-accent);cursor:pointer}
 .xg-post-tags .xg-person{min-width:0;overflow-wrap:anywhere}
