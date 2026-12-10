@@ -16,6 +16,13 @@ const emptyPage: Page = { items: [], cursor: '' };
 
 function describe(error: unknown) { return error instanceof Error ? error.message : '通信に失敗しました。'; }
 
+function instagramMediaScreen(url: string): Screen | undefined {
+  const post = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
+  if (post) return { op: 'post_by_shortcode', label: 'Instagramの投稿', args: { code: post[1] } };
+  const story = url.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/[A-Za-z0-9_.]+\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
+  if (story) return { op: 'story_by_id', label: 'Instagramのストーリー', args: { id: story[1] } };
+}
+
 function Media({ asset, auto = false, label = 'メディア', onRefresh }: { asset: Asset; auto?: boolean; label?: string; onRefresh?: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [broken, setBroken] = useState(false);
@@ -444,6 +451,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     });
     if (thread) return [...rows].reverse().map(item => {
       const row = item as Message;
+      const mediaScreen = row.link ? instagramMediaScreen(row.link.url) : undefined;
       const mine = row.user === account.user.id;
       const myReaction = row.reactions?.find(item => item.user === account.user.id);
       const react = (emoji: string) => {
@@ -480,6 +488,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         {row.audio && <audio controls preload="none" src={row.audio} aria-label="音声メッセージ" />}
         <Media asset={row.shared || row} label="DMの添付メディア" onRefresh={() => void load()} />
         <div className="xg-actions">
+          {mediaScreen && <button onClick={() => open(mediaScreen)}>Xerogramで開く</button>}
           <button onClick={() => setReply(row)}>返信</button>
           <details className="xg-reaction-picker">
             <summary aria-label="リアクションを選択">{myReaction?.emoji || 'リアクション'} {row.reactions?.length || ''}</summary>
@@ -602,11 +611,8 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
-      const canOpenPost = screen.op === 'search' && !group && !inviting;
-      const match = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})\/?(?:[?#].*)?$/i);
-      const story = canOpenPost && query.match(/^https:\/\/(?:www\.|m\.)?instagram\.com\/stories\/[A-Za-z0-9_.]+\/([0-9]{1,30})\/?(?:[?#].*)?$/i);
-      if (story) show('story_by_id', 'Instagramのストーリー', story[1]);
-      else if (match) open({op:'post_by_shortcode', label:'Instagramの投稿', args:{code:match[1]}});
+      const mediaScreen = screen.op === 'search' && !group && !inviting ? instagramMediaScreen(query) : undefined;
+      if (mediaScreen) open(mediaScreen);
       else if (query && query !== args.query) {
         const {tagTab, ...searchArgs} = args;
         open({ op: screen.op, label: screen.label, args: { ...searchArgs, query } });
