@@ -152,6 +152,16 @@ class XerogramTest(unittest.TestCase):
         cl.media_archive.assert_called_once_with("77_11")
         cl.media_unarchive.assert_called_once_with("77_11")
 
+    def test_story_archive_reads_from_the_connected_account(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.archive_stories_v1.return_value = [{"pk": "77", "id": "77_11"}]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("archived_stories", slot="a")
+        self.assertEqual(response.json["items"][0]["id"], "77_11")
+        self.assertIsNone(response.json["items"][0]["expires"])
+        cl.archive_stories_v1.assert_called_once_with(amount=24)
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

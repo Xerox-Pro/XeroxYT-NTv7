@@ -542,6 +542,8 @@ def dispatch(cl, op, body):
     if op == "stories":
         tray = cl.get_reels_tray_feed().get("tray", [])
         return page([person(item["user"]) for item in tray[:60] if item.get("user")])
+    if op == "archived_stories":
+        return page([media(row) for row in cl.archive_stories_v1(amount=24)])
     if op == "story":
         return page([{**media(row), "expires": (row.taken_at + timedelta(hours=24)).isoformat()}
                      for row in cl.user_stories_v1(ident(body), amount=24)])

@@ -102,7 +102,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -266,7 +266,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
 
   function postCard(post: Post) {
     const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
-    const isStory = ['story', 'highlight'].includes(screen.op);
+    const isStory = ['story', 'highlight', 'archived_stories'].includes(screen.op);
     if (screen.op === 'story' && post.expires && Date.parse(post.expires) < Date.now()) return null;
     return <article className={'xg-post' + (screen.op === 'reels' ? ' xg-reel' : '')} key={post.id}>
       {post.user && <button className="xg-person" onClick={() => profile(post.user)}><Avatar person={post.user}/><strong>@{post.user.username}</strong></button>}
@@ -276,8 +276,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       <div className="xg-actions">
         {isStory ? <>
           {screen.op === 'story' && <button disabled={sending} onClick={() => void action('story_seen', {id: post.id})}>閲覧済みにする</button>}
-          <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>
-          {screen.op==='story' && post.user?.id===account.user.id && <button onClick={() => open({
+          {screen.op !== 'archived_stories' && <button disabled={sending} onClick={() => void action(liked ? 'story_unlike' : 'story_like', {id: post.id}, () => setLikes(previous => ({ ...previous, [post.id]: !liked })))}>{liked ? 'リアクション済み' : '♥ リアクション'}</button>}
+          {['story', 'archived_stories'].includes(screen.op) && post.user?.id===account.user.id && <button onClick={() => open({
             op:'highlights', label:'ハイライトに追加', args:{id:account.user.id, story:post.id},
           })}>ハイライトに追加</button>}
           {screen.op==='highlight' && !!args.own && <button disabled={sending} onClick={() => {
@@ -573,6 +573,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
           {account.user.id === page.user.id ? <>
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
+            <button onClick={()=>open({op:'archived_stories',label:'最近のアーカイブ済みストーリー'})}>アーカイブ済みストーリー</button>
             <button onClick={()=>open({op:'archived_posts',label:'アーカイブ済みの投稿'})}>アーカイブ済みの投稿</button>
             <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>
