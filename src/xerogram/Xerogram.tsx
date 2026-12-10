@@ -187,6 +187,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     }
   }
 
+  function updateProfileToggle(field: 'closeFriend' | 'postsMuted' | 'storiesMuted', value: boolean) {
+    const current = status.current.page;
+    if (!current?.user) return;
+    const updated = {...current, user: {...current.user, [field]: value}};
+    install(updated);
+    void writeCache(account, screen.op, args, updated);
+  }
+
   function updateItems(next: (items: unknown[]) => unknown[]) {
     const current = status.current.page || emptyPage;
     const nextPage = { ...current, items: next(current.items) };
@@ -581,8 +589,20 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
                 void action(blocked?'unblock_user':'block_user', {id:page.user.id}, () => void load());
             }}>{page.user.blocked?'ブロック解除':'ブロック'}</button>
             <button disabled={sending} onClick={() => show('new_chat', '@' + page.user.username, page.user.id)}>メッセージ</button>
-            <button disabled={sending} onClick={() => void action('close_add', { id: page.user.id }, () => setError('親しい友達に追加しました。'))}>親しい友達に追加</button>
-            <button disabled={sending} onClick={() => void action('close_remove', { id: page.user.id }, () => setError('親しい友達から削除しました。'))}>親しい友達から削除</button>
+            {typeof page.user.closeFriend==='boolean' && <button disabled={sending} aria-pressed={page.user.closeFriend} onClick={() => {
+              const next=!page.user.closeFriend;
+              void action(next?'close_add':'close_remove',{id:page.user.id},()=>updateProfileToggle('closeFriend',next));
+            }}>{page.user.closeFriend?'親しい友達から削除':'親しい友達に追加'}</button>}
+            {(relationship ?? page.user.follows) && <>
+              {typeof page.user.postsMuted==='boolean' && <button disabled={sending} aria-pressed={page.user.postsMuted} onClick={() => {
+                const next=!page.user.postsMuted;
+                void action(next?'mute_posts':'unmute_posts',{id:page.user.id},()=>updateProfileToggle('postsMuted',next));
+              }}>{page.user.postsMuted?'投稿のミュートを解除':'投稿をミュート'}</button>}
+              {typeof page.user.storiesMuted==='boolean' && <button disabled={sending} aria-pressed={page.user.storiesMuted} onClick={() => {
+                const next=!page.user.storiesMuted;
+                void action(next?'mute_stories':'unmute_stories',{id:page.user.id},()=>updateProfileToggle('storiesMuted',next));
+              }}>{page.user.storiesMuted?'ストーリーのミュートを解除':'ストーリーをミュート'}</button>}
+            </>}
           </>}
         </div>
       </article>}

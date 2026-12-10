@@ -375,7 +375,9 @@ def dispatch(cl, op, body):
         profile = person(cl.user_info_v1(user))
         if str(cl.user_id) != user and not cursor:
             relationship = cl.user_friendship_v1(user)
-            profile.update(follows=relationship.following, blocked=relationship.blocking)
+            profile.update(follows=relationship.following, blocked=relationship.blocking,
+                           closeFriend=relationship.is_bestie, postsMuted=relationship.muting,
+                           storiesMuted=relationship.is_muting_reel)
         return {**page([media(row) for row in items], next_id), "user": profile}
     if op in ("followers", "following"):
         getter = cl.user_followers_v1_chunk if op == "followers" else cl.user_following_v1_chunk
@@ -414,6 +416,10 @@ def dispatch(cl, op, body):
         collection = "liked" if op == "liked" else "all"
         items, next_id = cl.collection_medias_v1_chunk(collection, max_id=cursor)
         return page([media(item) for item in items], next_id)
+    if op in ("mute_posts", "unmute_posts", "mute_stories", "unmute_stories"):
+        actions = {"mute_posts": cl.mute_posts_from_follow, "unmute_posts": cl.unmute_posts_from_follow,
+                   "mute_stories": cl.mute_stories_from_follow, "unmute_stories": cl.unmute_stories_from_follow}
+        return {"ok": bool(actions[op](field(body, "id", 100, r"[0-9]+")))}
     if op in ("close_add", "close_remove"):
         method = cl.close_friend_add if op == "close_add" else cl.close_friend_remove
         return {"ok": bool(method(ident(body)))}

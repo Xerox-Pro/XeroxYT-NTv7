@@ -97,6 +97,18 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
 
+    def test_post_and_story_mute_actions_use_separate_library_methods(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        operations = {"mute_posts": "mute_posts_from_follow", "unmute_posts": "unmute_posts_from_follow",
+                      "mute_stories": "mute_stories_from_follow", "unmute_stories": "unmute_stories_from_follow"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            for op, method in operations.items():
+                with self.subTest(op=op):
+                    self.assertEqual(self.post(op, slot="a", id="22").json, {"ok": True})
+                    self.assertEqual(self.post(op, slot="a", id="22_11").status_code, 400)
+                    getattr(cl, method).assert_called_once_with("22")
+
     def test_profile_photo_upload_decodes_and_normalizes_one_image(self):
         self.cookie()
         cl = Mock(spec=x.Client)
