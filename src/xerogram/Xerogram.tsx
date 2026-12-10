@@ -229,10 +229,11 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const files = values.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0);
+    const hasAudio = thread && files.some(file => /\.m4a$/i.test(file.name) || ['audio/mp4', 'audio/x-m4a'].includes(file.type));
     const hasVideo = files.some(file => file.type === 'video/mp4');
     const count = screen.op === 'feed' && !hasVideo ? 6 : 1;
-    if ((ownProfile && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > (hasVideo ? 2_700_000 : 3_000_000)) {
-      setError(hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
+    if ((ownProfile && hasVideo) || files.length > count || files.reduce((size, file) => size + file.size, 0) > ((hasVideo || hasAudio) ? 2_700_000 : 3_000_000)) {
+      setError(hasAudio ? '音声は1本、2.7 MBまで選べます。' : hasVideo ? '動画は1本、2.7 MBまで選べます。' : '写真は合計3 MBまで選べます。'); return;
     }
     if (sending || !files.length || !window.confirm(ownProfile ? 'Instagramのプロフィール写真を変更しますか？' : thread ? 'このメディアを送信しますか？' : 'Instagramに公開しますか？')) return;
     try {
@@ -254,10 +255,10 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         });
         return;
       }
-      const op = hasVideo
+      const op = hasAudio ? 'send_voice' : hasVideo
         ? thread ? 'send_video' : screen.op === 'stories' ? 'upload_story_video' : screen.op === 'reels' ? 'upload_reel' : 'upload_video'
         : thread ? 'send_photo' : screen.op === 'stories' ? 'upload_story' : 'upload_post';
-      const uploadData = hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
+      const uploadData = hasAudio ? {audio: payload[0]} : hasVideo ? {video: payload[0], cover: thread ? undefined : await videoThumbnail(files[0])} : {photos: payload};
       await action<Message | Post>(op, { ...uploadData, text: values.get('caption') || '', id: args.id }, result => {
         setPhotos(false);
         if (screen.op === 'stories') void load();
@@ -688,12 +689,12 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {!thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>{busy ? '読み込み中…' : '続きを表示'}</button>}
     </div>
     {photos && <form className="xg-compose" onSubmit={upload}>
-      <input name="photos" type="file" accept={ownProfile ? 'image/jpeg,image/png,image/webp' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : '写真または動画を選択'}/>
+      <input name="photos" type="file" accept={ownProfile ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
       {!thread && !ownProfile && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
       <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
     {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
-      {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画を添付</button>}
+      {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画・音声を添付</button>}
       {reply && <div><span>返信先 {reply.text || '添付メディア'}</span> <button type="button" onClick={() => setReply(null)}>解除</button></div>}
       <label className="xg-composer-row"><input value={draft} onChange={event => setDraft(event.target.value)} aria-label="本文"
         placeholder={thread || newChat ? 'メッセージを入力' : screen.op === 'notes' ? 'ノートを入力' : screen.op === 'comment_replies' ? '返信を入力' : 'コメントを入力'}

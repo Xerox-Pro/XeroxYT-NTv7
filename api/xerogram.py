@@ -29,7 +29,7 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 SLOTS = ("a", "b", "c")
 PHOTO_OPS = ("upload_post", "upload_story", "send_photo", "change_avatar")
 VIDEO_OPS = ("upload_video", "upload_reel", "upload_story_video", "send_video")
-UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS
+UPLOAD_OPS = PHOTO_OPS + VIDEO_OPS + ("send_voice",)
 TTL = 7 * 86400
 SITE_COOKIE = "__Host-xy_session"
 logger = logging.getLogger("xerogram.instagram")
@@ -354,6 +354,18 @@ def upload_video(cl, op, body):
 
 
 def dispatch(cl, op, body):
+    if op == "send_voice":
+        thread = int(field(body, "id", 100, r"[0-9]+"))
+        try:
+            source = base64.b64decode(field(body, "audio", 3_600_000), validate=True)
+            if len(source) < 16 or source[4:8] != b"ftyp":
+                raise ValueError("Invalid audio container")
+        except ValueError:
+            raise Failure("AUDIO_INPUT", 400) from None
+        with TemporaryDirectory(prefix="xerogram-voice-") as directory:
+            path = Path(directory) / "voice.m4a"
+            path.write_bytes(source)
+            return message(cl.direct_send_voice(path, thread_ids=[thread]))
     if op in VIDEO_OPS:
         return upload_video(cl, op, body)
     if op in PHOTO_OPS:

@@ -292,6 +292,28 @@ class XerogramTest(unittest.TestCase):
         self.assertIsNone(unsafe["link"])
         self.assertEqual(unsafe["text"], "Example message")
 
+    def test_voice_upload_passes_an_m4a_to_the_selected_thread(self):
+        from instagrapi.extractors import extract_direct_message
+
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        voice = b"\x00\x00\x00\x18ftypM4A " + b"\x00" * 12
+        encoded = base64.b64encode(voice).decode()
+
+        def send_voice(path, thread_ids):
+            self.assertEqual(path.suffix, ".m4a")
+            self.assertEqual(path.read_bytes(), voice)
+            self.assertEqual(thread_ids, [44])
+            return extract_direct_message({"item_id": "7", "user_id": "11", "timestamp": 1720000000000000})
+
+        cl.direct_send_voice.side_effect = send_voice
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("send_voice", slot="a", id="44", audio=encoded).json["id"], "7")
+            self.assertEqual(self.post("send_voice", slot="a", id="44", audio="ZGF0YQ==").json, {"error": "AUDIO_INPUT"})
+            self.assertEqual(self.post("send_voice", slot="a", id="44_11", audio=encoded).status_code, 400)
+        cl.direct_send_voice.assert_called_once()
+        self.assertFalse(cl.direct_send_voice.call_args.args[0].exists())
+
     def test_dm_attachments_use_normalized_library_media_urls(self):
         cdn = "https://media.cdninstagram.com/"
         base = {"item_id": "7", "user_id": "11", "timestamp": 1720000000000000}
