@@ -1,3 +1,4 @@
+import { handleMediaRequest } from "./server/lib/mediaStreams.mjs";
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -9,6 +10,22 @@ export default defineConfig(({mode}) => {
   const apiBase = localEnv.API_BASE_URL || localEnv.API_BASE_URL_1;
   return {
     plugins: [
+      {
+        name: 'xerox-media-api',
+        configureServer(server) {
+          server.middlewares.use(async (req, res, next) => {
+            const request = new Request(new URL(req.url || '/', 'http://localhost'), {method: req.method, headers: req.headers as HeadersInit});
+            const pending = handleMediaRequest(request, localEnv);
+            if (!pending) return next();
+            const response = await pending;
+            res.writeHead(response.status, Object.fromEntries(response.headers));
+            if (response.body) {
+              const {Readable} = await import('node:stream');
+              Readable.fromWeb(response.body as any).pipe(res);
+            } else res.end();
+          });
+        },
+      },
       react(), 
       tailwindcss(),
       VitePWA({

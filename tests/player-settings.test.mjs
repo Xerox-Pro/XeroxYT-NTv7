@@ -9,7 +9,7 @@ test('player settings persist without ambient lighting, effects preserve playbac
   await act(async()=>root.render(React.createElement(React.Fragment,null,React.createElement(Probe),React.createElement(Probe),React.createElement(ui.Settings),React.createElement(ui.Filters,{params:new URLSearchParams(),onApply:p=>result=p}))));
   const frame=document.querySelector('iframe');
   await act(async()=>document.querySelector('[aria-label="再生設定を開く"]').click());assert.ok(document.querySelector('dialog[open]'));assert.equal(document.querySelector('dialog').textContent.includes('アンビエント'),false);assert.equal(document.querySelector('.ambient-concert'),null);assert.equal(document.querySelectorAll('iframe').length,2,'no background video is created');
-  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='ストリーミング（360p）').click());assert.equal(ui.readPlayerPreferences().mode,'stream');assert.equal(JSON.parse(localStorage.getItem('xerox_player_preferences_v1')).mode,'stream');
+  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='ストリーミング').click());assert.equal(ui.readPlayerPreferences().mode,'stream');assert.equal(JSON.parse(localStorage.getItem('xerox_player_preferences_v1')).mode,'stream');
   await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='埋め込み（自動画質）').click());assert.equal(ui.readPlayerPreferences().mode,'embed');
   await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='シネマ').click());assert.match(frame.style.filter,/contrast\(115%\)/);assert.equal(document.querySelector('iframe'),frame,'effects do not restart playback');
   await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent.trim()==='停止までの時間').click());
@@ -20,7 +20,7 @@ test('player settings persist without ambient lighting, effects preserve playbac
   window.__XEROX_GAS_ASSETS__={};
   await act(async()=>root.render(React.createElement(ui.Settings,{short:true})));
   await act(async()=>document.querySelector('[aria-label="再生設定を開く"]').click());
-  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='ストリーミング（Piped・高画質）').click());
+  await act(async()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='ストリーミング').click());
   assert.equal(ui.readPlayerPreferences().mode,'stream');
   const quality=document.querySelector('[aria-label="ショートの優先画質"]');assert.ok(quality);
   await act(async()=>{quality.value='1080';quality.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});assert.equal(ui.readPlayerPreferences().quality,1080);

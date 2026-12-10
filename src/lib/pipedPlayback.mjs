@@ -5,17 +5,20 @@ export function normalizePiped(data,canPlay=()=>true){
  const playable=s=>canPlay(s.mimeType,s.codec);
  const audio=(data.audioStreams||[]).map(normalize).filter(s=>s&&playable(s)).sort((a,b)=>b.bitrate-a.bitrate);
  const tracks=(data.videoStreams||[]).map(normalize).filter(s=>s&&playable(s)&&(!s.videoOnly||audio.length)).sort((a,b)=>b.height-a.height||b.fps-a.fps||Number(a.videoOnly)-Number(b.videoOnly)||b.bitrate-a.bitrate);
- return {tracks,audio};
+ const hlsUrl=typeof data.hls==='string'&&data.hls.startsWith('/api/media-track?')?data.hls:safeUrl(data.hls);
+ return {tracks,audio,...(hlsUrl?{hlsUrl}:{})};
 }
 export function choosePiped(manifest,quality=0){
  const tracks=manifest.tracks;
  const v=(quality?tracks.find(s=>s.height===quality)||tracks.find(s=>s.height<quality):tracks[0])||tracks.at(-1);
+ if(!v&&manifest.hlsUrl)return {url:manifest.hlsUrl,hls:true,height:0,video:null,audio:null,audioUrl:null};
  if(!v)throw Error('端末で再生可能な形式がありません。');
  return {url:v.url,height:v.height,audioUrl:v.videoOnly?manifest.audio[0]?.url:null,video:v,audio:v.videoOnly?manifest.audio[0]:null};
 }
 export async function requestPiped(id,signal,fetcher=apiFetch){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw Error('動画IDが不正です。');
- const res=await fetcher('/api/video/'+id+'/piped',{signal,cache:'no-store',headers:{Accept:'application/json'}});
+ const gas=Boolean(window.__XEROX_GAS_ASSETS__);
+ const res=await fetcher('/api/video/'+id+(gas?'/piped':'/streams'),{signal,cache:'no-store',headers:{Accept:'application/json'}});
  if(!res.ok)throw Error('Pipedの取得に失敗しました（'+res.status+'）。');
  const media=document.createElement('video');
  return normalizePiped(await res.json(),(mime,codec)=>Boolean(media.canPlayType(codec?mime+'; codecs="'+codec+'"':mime)));
@@ -33,11 +36,34 @@ export function attachAudioSync(video,audio,onError=()=>{}){
 }
 export async function downloadPipedTrack(track,id,kind){
  const url=safeUrl(track?.url);if(!url)throw Error('URLが無効です。');
- const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('保存できませんでした。');
+ const res=await fetch(track.downloadUrl||url,{credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('保存できませんでした。');
  const limit=100*1024*1024;if(Number(res.headers.get('content-length'))>limit)throw Error('100MBを超えています。');
  const reader=res.body?.getReader();if(!reader)throw Error('保存できませんでした。');
  const chunks=[];let size=0;
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw Error('100MBを超えています。');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  const object=URL.createObjectURL(new Blob(chunks,{type:track.mimeType}));
  const a=document.createElement('a');a.href=object;a.download=id+'-'+kind+'.'+(track.mimeType.includes('webm')?'webm':track.mimeType==='audio/mp4'?'m4a':track.mimeType==='audio/mpeg'?'mp3':'mp4');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(object),60000);
+}
+
+export function attachHls(video,url,onError,quality=0){
+ if(video.canPlayType('application/vnd.apple.mpegurl')){
+  video.src=url;
+  return()=>{video.removeAttribute('src');video.load();};
+ }
+ let disposed=false,hls;
+ import('hls.js').then(({default:Hls})=>{
+  if(disposed)return;
+  if(!Hls.isSupported()){onError();return;}
+  hls=new Hls({enableWorker:false});
+  hls.on(Hls.Events.ERROR,(_event,error)=>{if(error.fatal)onError();});
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>{
+   if(!quality)return;
+   const levels=hls.levels.map((level,index)=>({height:level.height,index})).sort((a,b)=>b.height-a.height);
+   const level=levels.find(level=>level.height<=quality)||levels.at(-1);
+   if(level)hls.currentLevel=level.index;
+  });
+  hls.loadSource(url);
+  hls.attachMedia(video);
+ }).catch(()=>{if(!disposed)onError();});
+ return()=>{disposed=true;hls?.destroy();};
 }

@@ -1,3 +1,4 @@
+import { handleMediaRequest } from "../server/lib/mediaStreams.mjs";
 import {boundedRequestBody} from "../server/lib/requestSecurity.mjs";
 import {fetchApiResponse} from "../server/lib/apiRequest.mjs";
 import {apiSelector} from "../server/lib/apiAvailability.mjs";
@@ -27,6 +28,8 @@ export default async function handler(request: Request) {
   if (/^\/api\/(?:instagram|tiktok|x|x-public-post|social-browser)(?:\/|$)/i.test(url.pathname)) {
     return Response.json({error:'Not found'}, {status:404});
   }
+  const mediaResponse = handleMediaRequest(request, process.env);
+  if (mediaResponse) return mediaResponse;
   const routeName = '/' + url.pathname.split('/').filter(Boolean).slice(0, 3).map((part, index) => index === 2 && part !== 'batch' ? ':id' : part).join('/');
   let attempts = 0;
   let upstreamIndex = 0;
