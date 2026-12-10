@@ -188,6 +188,22 @@ class XerogramTest(unittest.TestCase):
         cl.direct_profile_share.assert_called_once_with("11", thread_ids=[44])
         cl.direct_story_share.assert_called_once_with("77_11", thread_ids=[44])
 
+    def test_comment_replies_paginate_and_post_to_the_parent(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        row = Mock(pk="3", text="reply", user={"pk": "11", "username": "sample"}, has_liked=False, like_count=0)
+        cl.media_comment_replies_chunk.return_value = ([row], "next")
+        cl.media_comment.return_value = row
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            result = self.post("comment_replies", slot="a", id="77_11", parent="2", cursor="prev").json
+            self.assertEqual(result["cursor"], "next")
+            self.assertEqual(result["items"][0]["text"], "reply")
+            response = self.post("comment", slot="a", id="77_11", parent="2", text="reply")
+            self.assertEqual(response.json["id"], "3")
+            self.assertEqual(self.post("comment", slot="a", id="77_11", parent="2_4", text="reply").status_code, 400)
+        cl.media_comment_replies_chunk.assert_called_once_with("77_11", "2", max_amount=24, min_id="prev")
+        cl.media_comment.assert_called_once_with("77_11", "reply", replied_to_comment_id=2)
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

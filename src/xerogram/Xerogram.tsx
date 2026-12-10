@@ -217,7 +217,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       setDraft(''); setReply(null);
       requestAnimationFrame(() => { if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight; });
     });
-    else if (screen.op === 'comments') void action<TextRow>('comment', { id: args.id, text: draft }, result => {
+    else if (screen.op === 'comments' || screen.op === 'comment_replies') void action<TextRow>('comment', {
+      id: args.id, parent: args.parent, text: draft,
+    }, result => {
       updateItems(items => [result, ...items]); setDraft('');
     });
     else void action('note', { text: draft }, () => { setDraft(''); void load(); });
@@ -445,17 +447,20 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         </div>
       </article>;
     });
-    if (['comments', 'notes', 'notifications'].includes(screen.op)) return rows.map(item => {
+    if (['comments', 'comment_replies', 'notes', 'notifications'].includes(screen.op)) return rows.map(item => {
       const row = item as TextRow;
       const remove = () => updateItems(items => items.filter(item => (item as TextRow).id !== row.id));
       return <article className="xg-text-row" key={row.id}>
         {row.user && <button className="xg-person" onClick={() => profile(row.user)}><Avatar person={row.user}/>@{row.user.username}</button>}
         <p>{row.text}</p>
-        {screen.op === 'comments' && <div className="xg-actions">
+        {['comments', 'comment_replies'].includes(screen.op) && <div className="xg-actions">
+          {screen.op === 'comments' && <button onClick={() => open({
+            op:'comment_replies', label:'コメントへの返信', args:{id:args.id,parent:row.id,ownPost:args.ownPost},
+          })}>返信を見る</button>}
           <button disabled={sending} aria-pressed={!!row.liked} onClick={() => void action(row.liked ? 'comment_unlike' : 'comment_like', {id:row.id},
             () => updateItems(items => (items as TextRow[]).map(item => item.id === row.id ? {...item, liked:!row.liked, likes:Math.max(0,(row.likes || 0)+(row.liked?-1:1))} : item))
           )}>{row.liked ? '♥' : '♡'} {row.likes || ''}</button>
-          {!!args.ownPost && <>
+          {screen.op === 'comments' && !!args.ownPost && <>
             <button disabled={sending} onClick={() => void action('pin_comment', {id:args.id, comment:row.id})}>固定</button>
             <button disabled={sending} onClick={() => void action('unpin_comment', {id:args.id, comment:row.id})}>固定解除</button>
           </>}
@@ -658,11 +663,11 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {!thread && !ownProfile && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
       <div><button type="submit" disabled={sending}>{ownProfile ? '変更を保存' : thread ? '添付を送信' : '投稿'}</button> <button type="button" onClick={() => setPhotos(false)}>閉じる</button></div>
     </form>}
-    {(thread || newChat || ['comments', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
+    {(thread || newChat || ['comments', 'comment_replies', 'notes'].includes(screen.op)) && <form className="xg-compose" onSubmit={send}>
       {thread && !photos && <button type="button" className="xg-shortcut" onClick={() => setPhotos(true)}>写真・動画を添付</button>}
       {reply && <div><span>返信先 {reply.text || '添付メディア'}</span> <button type="button" onClick={() => setReply(null)}>解除</button></div>}
       <label className="xg-composer-row"><input value={draft} onChange={event => setDraft(event.target.value)} aria-label="本文"
-        placeholder={thread || newChat ? 'メッセージを入力' : screen.op === 'notes' ? 'ノートを入力' : 'コメントを入力'}
+        placeholder={thread || newChat ? 'メッセージを入力' : screen.op === 'notes' ? 'ノートを入力' : screen.op === 'comment_replies' ? '返信を入力' : 'コメントを入力'}
         maxLength={screen.op === 'notes' ? 60 : 2000} /><button disabled={sending || !draft.trim()} type="submit">{sending ? '送信中…' : '送信'}</button></label>
     </form>}
   </section>;

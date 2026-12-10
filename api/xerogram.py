@@ -443,12 +443,18 @@ def dispatch(cl, op, body):
         return {"ok": methods[op](ident(body))}
     if op == "edit_post":
         return {"ok": bool(cl.media_edit(ident(body), caption=field(body, "text", 2200, optional=True)))}
-    if op == "comments":
-        comments, next_id = cl.media_comments_chunk(ident(body), max_amount=24, min_id=cursor or None)
+    if op in ("comments", "comment_replies"):
+        media_id = ident(body)
+        if op == "comment_replies":
+            parent = field(body, "parent", 100, r"[0-9]+")
+            comments, next_id = cl.media_comment_replies_chunk(media_id, parent, max_amount=24, min_id=cursor or None)
+        else:
+            comments, next_id = cl.media_comments_chunk(media_id, max_amount=24, min_id=cursor or None)
         return page([{"id": str(row.pk), "text": row.text, "user": person(row.user),
                       "liked": row.has_liked, "likes": row.like_count} for row in comments], next_id)
     if op == "comment":
-        row = cl.media_comment(ident(body), field(body, "text", 2200))
+        parent = field(body, "parent", 100, r"[0-9]+", optional=True)
+        row = cl.media_comment(ident(body), field(body, "text", 2200), replied_to_comment_id=int(parent) if parent else None)
         return {"id": str(row.pk), "text": row.text, "user": person(row.user)}
     if op in ("comment_like", "comment_unlike"):
         method = cl.comment_like if op == "comment_like" else cl.comment_unlike
