@@ -55,12 +55,13 @@ function stopAllPlaybackNow(){
   }catch{}
 }
 
+const historyItemKey = (item: Item) => (item.type || 'video') + ':' + item.videoId;
 const merge = (...lists: Item[][]): Item[] => {
   const seen = new Map<string, Item>();
   lists.flat().forEach(item => {
     if (!item || typeof item.videoId !== 'string') return;
-    const previous = seen.get(`${item.type || 'video'}:${item.videoId}`);
-    if (!previous || Number(item.timestamp || 0) > Number(previous.timestamp || 0)) seen.set(`${item.type || 'video'}:${item.videoId}`, item);
+    const previous = seen.get(historyItemKey(item));
+    if (!previous || Number(item.timestamp || 0) > Number(previous.timestamp || 0)) seen.set(historyItemKey(item), item);
   });
   const sorted = [...seen.values()].sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
   return [...sorted.filter(item => item.type !== 'short').slice(0, 50), ...sorted.filter(item => item.type === 'short').slice(0, 50)];
@@ -201,6 +202,13 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     const cooldownKey = accountKey(u.id) + '_next_save';
     const save = async () => {
       if (!isCurrent() || !serverAuthenticated.current || !cache.current.dirty) return;
+      const stored = read<Cache | null>(accountKey(u.id), null);
+      if (stored && Array.isArray(stored.history)) {
+        const changed = JSON.stringify(cache.current.history) !== JSON.stringify(stored.history);
+        cache.current = stored;
+        if (changed) window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: stored.history }));
+        if (!stored.dirty) return;
+      }
       const sharedDeadline = read<number>(cooldownKey, 0);
       const deadline = Math.max(cache.current.syncAfter ?? 0, Number.isFinite(sharedDeadline) ? sharedDeadline : 0);
       if (deadline > Date.now()) {
@@ -216,7 +224,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       try {
         const result = await api('/history', 'PUT', { history: snapshot.history, version: snapshot.version });
         if (!isCurrent()) return;
-        cache.current = { ...cache.current, version: result.version, dirty: cache.current.history !== snapshot.history };
+        const latest = read<Cache | null>(accountKey(u.id), null) || cache.current;
+        const changed = JSON.stringify(latest.history) !== JSON.stringify(snapshot.history);
+        cache.current = { ...latest, version: result.version, dirty: changed };
+        if (changed) window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: latest.history }));
         persist(u); setMessage('');
       } catch (err: any) {
         if (!isCurrent()) return;
@@ -311,7 +322,21 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       const history = (event as CustomEvent<Item[]>).detail;
       if (!Array.isArray(history)) return;
       if (JSON.stringify(history) === JSON.stringify(cache.current.history)) return;
-      cache.current = { ...cache.current, history, dirty: true }; persist(u);
+      const stored = read<Cache | null>(accountKey(u.id), null) || cache.current;
+      const previous = new Map(cache.current.history.map(item => [historyItemKey(item), item]));
+      const remaining = new Set(history.map(historyItemKey));
+      const updated = history.filter(item => JSON.stringify(item) !== JSON.stringify(previous.get(historyItemKey(item))));
+      const changes = new Set(updated.map(historyItemKey));
+      const kept = stored.history.filter(item => {
+        const key = historyItemKey(item);
+        return !changes.has(key) && (!previous.has(key) || remaining.has(key));
+      });
+      const reconciled = merge(kept, updated);
+      cache.current = { ...stored, history: reconciled, dirty: true };
+      persist(u);
+      if (JSON.stringify(reconciled) !== JSON.stringify(history)) {
+        window.dispatchEvent(new CustomEvent('xerox-history-remote', { detail: reconciled }));
+      }
       scheduleHistorySave();
     };
     window.addEventListener('xerox-history-change', changed);
