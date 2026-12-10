@@ -10,6 +10,7 @@ const tabs = [
   ['feed', 'ホーム', Home], ['search', '検索', Compass], ['reels', 'リール', Clapperboard],
   ['inbox', 'DM', MessageCircle], ['stories', 'ストーリー', Camera], ['profile', 'マイページ', UserRound],
 ] as const;
+type AccountInfo = {verified: boolean; business: boolean; hasEmail: boolean; hasPhone: boolean};
 type Screen = { op: string; label: string; args?: Args };
 const start: Screen = { op: 'feed', label: 'ホーム' };
 const emptyPage: Page = { items: [], cursor: '' };
@@ -113,6 +114,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   }, [screen.op, account.slot]);
   const [reply, setReply] = useState<Message | null>(null);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
   const [notificationUpdate, setNotificationUpdate] = useState('');
   const [storyVotes, setStoryVotes] = useState<Record<string, number>>({});
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
@@ -920,6 +922,10 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
             }}>外部リンクを追加</button>}
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
+            <button disabled={sending} onClick={() => {
+              if (accountInfo) setAccountInfo(null);
+              else void action<AccountInfo>('account_info', {}, result => setAccountInfo(result));
+            }}>{accountInfo ? 'アカウント情報を閉じる' : 'アカウント情報'}</button>
             <button onClick={()=>open({op:'archived_stories',label:'アーカイブ済みストーリー'})}>アーカイブ済みストーリー</button>
             <button onClick={()=>open({op:'archived_posts',label:'アーカイブ済みの投稿'})}>アーカイブ済みの投稿</button>
             <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
@@ -995,6 +1001,12 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
             </>}
           </>}
         </div>
+        {ownProfile && accountInfo && <dl className="xg-account-info">
+          <div><dt>認証バッジ</dt><dd>{accountInfo.verified ? 'あり' : 'なし'}</dd></div>
+          <div><dt>ビジネスアカウント</dt><dd>{accountInfo.business ? 'はい' : 'いいえ'}</dd></div>
+          <div><dt>メールアドレス</dt><dd>{accountInfo.hasEmail ? '登録済み' : '未登録'}</dd></div>
+          <div><dt>電話番号</dt><dd>{accountInfo.hasPhone ? '登録済み' : '未登録'}</dd></div>
+        </dl>}
       </article>}
       {thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>以前のメッセージ</button>}
       {content()}

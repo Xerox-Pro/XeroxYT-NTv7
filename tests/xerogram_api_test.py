@@ -764,6 +764,26 @@ class XerogramTest(unittest.TestCase):
         self.assertEqual(result["video"], cdn + "video.mp4")
         self.assertIsNone(result["audio"])
 
+    def test_account_details_do_not_expose_contact_values(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        from instagrapi.types import Account
+        account = Account(
+            pk="11", username="sample", full_name="Sample", is_private=True,
+            profile_pic_url="https://media.cdninstagram.com/avatar.jpg", is_verified=True,
+            is_business=False, email="private@example.com", phone_number=None,
+        )
+        cl.account_info.return_value = account
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("account_info", slot="a")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual((response.json["verified"], response.json["hasEmail"], response.json["hasPhone"]),
+                             (True, True, False))
+            self.assertNotIn(b"private@example.com", response.data)
+            account.pk = "99"
+            self.assertEqual(self.post("account_info", slot="a").json, {"error": "IG_SESSION"})
+
     def test_profile_notification_settings_use_the_selected_method(self):
         self.cookie()
         cl = Mock(spec=x.Client)

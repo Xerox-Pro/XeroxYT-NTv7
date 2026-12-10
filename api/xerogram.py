@@ -621,6 +621,12 @@ def dispatch(cl, op, body):
         link_id = int(field(body, "id", 30, r"[0-9]+"))
         result = cl.remove_bio_links([link_id])
         return {"ok": result.get("status") == "ok"}
+    if op == "account_info":
+        account = cl.account_info()
+        if str(account.pk) != str(cl.user_id):
+            raise Failure("IG_SESSION", 401)
+        return {"verified": bool(account.is_verified), "business": bool(account.is_business),
+                "hasEmail": bool(account.email), "hasPhone": bool(account.phone_number)}
     if op == "edit_profile":
         return {"user": person(cl.account_edit(full_name=field(body, "name", 64),
                                                biography=field(body, "bio", 150, optional=True)))}
