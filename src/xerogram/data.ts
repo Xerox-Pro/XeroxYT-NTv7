@@ -7,7 +7,7 @@ export type Post = Asset & { id: string; pk: string; user?: Person; caption?: st
 export type Message = Asset & { id: string; user: string; text?: string; type?: string; revision?: string; date: string; reply?: string; shared?: Post; reactions?: { user: string; emoji: string }[] };
 export type Thread = { id: string; title: string; group?: boolean; unread?: boolean; preview?: string; person?: Person };
 export type TextRow = { id: string; text: string; user?: Person; liked?: boolean; likes?: number };
-export type Page = { items: unknown[]; cursor: string; title?: string; user?: Person; users?: Person[]; seen?: Record<string, string>; order?: string[] };
+export type Page = { items: unknown[]; cursor: string; title?: string; group?: boolean; user?: Person; users?: Person[]; seen?: Record<string, string>; order?: string[] };
 export type Args = Record<string, unknown>;
 
 const errors: Record<string, string> = {

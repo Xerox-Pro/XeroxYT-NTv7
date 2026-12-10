@@ -94,6 +94,18 @@ class XerogramTest(unittest.TestCase):
         cl.direct_thread_mute.assert_called_once_with(33)
         cl.media_pin.assert_called_once_with("77")
 
+    def test_existing_group_invite_validates_member_ids(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = "11"
+        cl.direct_thread_add_users.return_value = True
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            self.assertEqual(self.post("add_thread_members", slot="a", id="44", users=["22", "33"]).json,
+                             {"ok": True})
+            for users in ([], ["22", "22"], ["11"], ["32_11"]):
+                self.assertEqual(self.post("add_thread_members", slot="a", id="44", users=users).status_code, 400)
+        cl.direct_thread_add_users.assert_called_once_with(44, [22, 33])
+
     def test_dm_reactions_are_json_safe_and_can_be_removed(self):
         now = datetime.now(timezone.utc)
         item = SimpleNamespace(id=31, user_id=22, item_type="text", text="Sample",

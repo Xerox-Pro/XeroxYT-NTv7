@@ -480,7 +480,7 @@ def dispatch(cl, op, body):
             raise Failure("INPUT", 400)
         changed = [row for row in messages if row["revision"] != known.get(row["id"])]
         return {**page(changed, raw.get("oldest_cursor")), "order": [row["id"] for row in messages],
-                "title": thread.thread_title,
+                "title": thread.thread_title, "group": thread.is_group,
                 "users": [person(item) for item in thread.users],
                 "seen": {k: str(v.item_id) for k, v in thread.last_seen_at.items()}}
     if op in ("mute_thread", "unmute_thread", "mark_thread_unread", "hide_thread", "rename_thread"):
@@ -512,11 +512,17 @@ def dispatch(cl, op, body):
             raise Failure("INPUT", 400)
         method = cl.direct_send_reaction if op == "reaction" else cl.direct_delete_reaction
         return {"ok": bool(method(*ids, emoji=emoji))}
-    if op == "start_chat":
+    if op in ("start_chat", "add_thread_members"):
         users = body.get("users")
-        if not isinstance(users, list) or not 2 <= len(users) <= 8:
+        minimum = 2 if op == "start_chat" else 1
+        if not isinstance(users, list) or not minimum <= len(users) <= 8:
             raise Failure("INPUT", 400)
-        ids = [int(ident({"id": value})) for value in users]
+        ids = [int(field({"id": value}, "id", 100, r"[0-9]+")) for value in users]
+        if len(set(ids)) != len(ids) or str(cl.user_id) in map(str, ids):
+            raise Failure("INPUT", 400)
+        if op == "add_thread_members":
+            thread_id = int(field(body, "id", 100, r"[0-9]+"))
+            return {"ok": bool(cl.direct_thread_add_users(thread_id, ids))}
         return {"id": str(cl.direct_thread_create(ids, title=field(body, "title", 64, optional=True)))}
     if op == "stories":
         tray = cl.get_reels_tray_feed().get("tray", [])

@@ -96,6 +96,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const gestures = useRef<{ x: number; y: number } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const args = screen.args || {};
+  const inviting = screen.op==='search' && typeof args.threadId==='string';
+  const excluded = Array.isArray(args.excluded) ? args.excluded : [];
   const thread = screen.op === 'thread';
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
@@ -452,7 +454,8 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     });
     if (['suggestions', 'followers', 'following', 'stories', 'story_viewers', 'story_likers', 'post_likers'].includes(screen.op) || (screen.op === 'search' && !String(args.query).startsWith('#'))) return rows.map(item => {
       const person = item as Person;
-      if (group && screen.op === 'search') {
+      if ((group || inviting) && screen.op === 'search') {
+        if (person.id===account.user.id || excluded.includes(person.id)) return null;
         const checked = members.some(member => member.id === person.id);
         return <label key={person.id} className="xg-row"><input type="checkbox" checked={checked} disabled={!checked && members.length >= 8}
           onChange={() => setMembers(previous => checked ? previous.filter(member => member.id !== person.id) : [...previous, person])}/><Avatar person={person}/>@{person.username}</label>;
@@ -474,7 +477,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     {['search', 'search_places'].includes(screen.op) && <form className="xg-search" onSubmit={event => {
       event.preventDefault();
       const query = String(new FormData(event.currentTarget).get('query') || '').trim();
-      if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { query } });
+      if (query && query !== args.query) open({ op: screen.op, label: screen.label, args: { ...args, query } });
     }}>
       <input aria-label={screen.op==='search_places'?'場所名':'アカウントまたはハッシュタグ'} name="query" type="search" placeholder={screen.op==='search_places'?'場所名':'アカウント名・#ハッシュタグ'} defaultValue={String(args.query || '')} maxLength={100} required/>
       <button type="submit">検索</button>
@@ -482,7 +485,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     {screen.op === 'search' && <>
       <button className="xg-shortcut" onClick={() => open({op:'suggestions', label:'おすすめアカウント'})}>おすすめアカウント</button>
       {!args.query && recent.length > 0 && <div className="xg-actions">{recent.map(query => <button key={query} onClick={() => open({op:'search', label:'検索', args:{query}})}>{query}</button>)}</div>}
-      {!!args.query && !String(args.query).startsWith('#') && <button className="xg-shortcut" onClick={() => { setGroup(!group); setMembers([]); }}>{group ? '選択をやめる' : '検索結果からグループを作成'}</button>}
+      {!inviting && !!args.query && !String(args.query).startsWith('#') && <button className="xg-shortcut" onClick={() => { setGroup(!group); setMembers([]); }}>{group ? '選択をやめる' : '検索結果からグループを作成'}</button>}
+      {inviting && <button className="xg-shortcut" disabled={!members.length || sending} onClick={() => {
+        if(window.confirm('選択したユーザーをこのグループに追加しますか？'))
+          void action('add_thread_members',{id:args.threadId,users:members.map(person=>person.id)},()=>{
+            open({op:'thread',label:String(args.threadTitle || 'グループ'),args:{id:args.threadId}});
+          });
+      }}>{members.length} 人を追加</button>}
       {group && <button className="xg-shortcut" disabled={members.length < 2 || sending} onClick={() => {
         const title = window.prompt('グループ名', '');
         if (title !== null) void action<{id: string}>('start_chat', {users:members.map(member => member.id), title}, result => show('thread', title || 'グループ', result.id));
@@ -497,6 +506,9 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
         result=>open({op:'highlight',label:result.title,args:{id:result.id,own:true}}));
     }}>新しいハイライトを作成</button>}
     {thread && <div className="xg-actions">
+      {page?.group && <button onClick={() => open({op:'search',label:'メンバーを追加',args:{
+        threadId:args.id,threadTitle:page.title || screen.label,excluded:page.users?.map(person=>person.id),
+      }})}>メンバーを追加</button>}
       <button disabled={sending} onClick={() => void action('mute_thread', {id:args.id}, () => setError('通知をミュートしました。'))}>ミュート</button>
       <button disabled={sending} onClick={() => void action('unmute_thread', {id:args.id}, () => setError('ミュートを解除しました。'))}>ミュート解除</button>
       <button disabled={sending} onClick={() => void action('mark_thread_unread', {id:args.id}, back)}>未読にする</button>
