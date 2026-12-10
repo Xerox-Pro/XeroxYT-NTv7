@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { access } from 'node:fs/promises';
+import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+await access(new URL('../dist/index.html', import.meta.url));
+const fixture = fileURLToPath(new URL('./xerogram_browser_server.py', import.meta.url));
+const server = spawn(process.env.XEROGRAM_PYTHON || 'python', [fixture], {
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+const output = createInterface({ input: server.stdout });
+let browser;
+
+try {
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('The Xerogram fixture server did not start.')), 15000);
+    const fail = error => {
+      clearTimeout(timer);
+      reject(error);
+    };
+    server.once('error', fail);
+    server.once('exit', code => fail(new Error('The Xerogram fixture server exited with code ' + code)));
+    output.on('line', line => {
+      const match = line.match(/^XEROGRAM_FIXTURE_PORT=([0-9]+)$/);
+      if (match) {
+        clearTimeout(timer);
+        resolve(match[1]);
+      }
+    });
+  });
+  const origin = 'https://127.0.0.1:' + port;
+  browser = await chromium.launch({ executablePath: process.env.XEROGRAM_BROWSER_EXECUTABLE });
+  const page = await browser.newPage({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+  await page.context().addCookies([{
+    name: '__Host-xy_session',
+    value: 'a'.repeat(64),
+    url: origin + '/',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Lax',
+  }]);
+  await page.addInitScript(() => {
+    window.__XEROX_ACCOUNT_HANDOFF__ = {
+      savedAt: Date.now(),
+      user: { id: 'test', username: 'test', termsAccepted: true },
+    };
+  });
+  const endpoint = origin + '/api/xerogram';
+  const cookieName = '__Secure-xerogram-a';
+  const cookie = async () => (await page.context().cookies(endpoint)).find(item => item.name === cookieName);
+
+  await page.goto(origin + '/xerogram', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('ユーザー名', { exact: true }).fill('sample');
+  await page.getByLabel('パスワード', { exact: true }).fill('fixture-only');
+  await page.getByRole('button', { name: '接続', exact: true }).click();
+
+  const post = page.getByText('Real API fixture item', { exact: true });
+  await post.waitFor();
+  const session = await cookie();
+  assert.ok(session?.secure && session.httpOnly);
+  assert.equal(session.sameSite, 'Strict');
+  assert.equal(session.path, '/api/xerogram');
+  assert.ok(!session.value.includes('fixture-only'));
+
+  const restored = page.waitForResponse(response =>
+    response.url() === endpoint && response.request().postDataJSON()?.op === 'status');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const status = await restored;
+  assert.equal(status.status(), 200);
+  assert.equal((await status.json()).accounts[0]?.user.id, '33');
+  await post.waitFor();
+  await page.getByRole('button', { name: '設定', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Instagramからログアウト', exact: true }).click();
+  await page.getByRole('heading', { name: 'Instagramに接続', exact: true }).waitFor();
+  assert.equal(await cookie(), undefined);
+  console.log('Xerogram browser integration passed.');
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    server.kill();
+    output.close();
+  }
+}

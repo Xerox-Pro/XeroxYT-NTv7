@@ -38,6 +38,17 @@ npm run build
 
 APIテストではInstagramの応答を模擬し、オリジン検証、XeroxYTのセッション確認、Instagramセッションの復元と分離、操作ごとの引数とエラー応答を確認する。本番画面でも模擬データを使い、再接続、投稿、DM、設定などを確認した。
 
+### ブラウザとPython APIの結合テスト
+
+依存関係のインストールと本番用ビルドの後、ローカルHTTPSでブラウザからFlaskのAPIへ接続する。CloudflareとInstagramの応答を模擬し、ログイン、Cookieの発行、フィード取得、再読み込み後のセッション復元、ログアウトを確認する。
+
+```bash
+npx playwright-core install chromium
+npm run test:xerogram:browser
+```
+
+別のPython実行ファイルを使用する場合は `XEROGRAM_PYTHON`、既にインストール済みのChromium系ブラウザを使用する場合は `XEROGRAM_BROWSER_EXECUTABLE` に実行ファイルのパスを指定できる。
+
 ### 本番のInstagram接続を確認する
 
 検証用のInstagramアカウントをXerogramの画面から接続する。二段階認証が有効なら、コードも画面に入力する。ログイン後にフィードとプロフィールを表示し、再読み込み後も接続が復元されることを確認する。投稿やDMなどの書き込みは、検証用の投稿と会話で行い、Instagram側でも結果を確認する。
