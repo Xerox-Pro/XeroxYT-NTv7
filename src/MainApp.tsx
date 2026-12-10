@@ -1,4 +1,3 @@
-import DisplaySettings from './components/DisplaySettings';
 import Announcements from './components/Announcements';
 import {useDisplayPreferences} from './lib/displayPreferences';
 import YouTubeAccountPanel from './components/YouTubeAccountPanel';
@@ -17,7 +16,7 @@ import { loadWatchHistories, splitWatchHistory } from './lib/watchHistory.mjs';
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { Routes, Route, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import RadialNavigation, {navigationDialogId} from './components/RadialNavigation';
@@ -50,6 +49,8 @@ import { localAI } from './lib/intelligence';
 import { Loader2, AlertCircle, User, Home, Zap, PlaySquare, Folder, Menu } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchJSON, parseYouTubeUrl } from './utils';
+
+const DisplaySettings = lazy(() => import('./components/DisplaySettings'));
 
 declare global {
   interface Window {
@@ -1233,7 +1234,9 @@ export default function MainApp() {
           ) : view === 'debug' ? (
             <DebugAPI />
           ) : view === 'settings' ? (
-            <DisplaySettings/>
+            <Suspense fallback={<p role="status">表示設定を読み込み中…</p>}>
+              <DisplaySettings />
+            </Suspense>
           ) : view === 'announcements' ? (
             <Announcements/>
           ) : view === 'messages' ? (

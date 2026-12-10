@@ -2,42 +2,15 @@
 // Never use the legacy youtube.jpeg: it is an older icon.
 import sharp from 'sharp';
 import {fileURLToPath} from 'node:url';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 
-const sourceCommit='fec69ad4b60f5d67d30ed48a6c008f4a9022167b';
-const sourceRepo='Xerox-Pro/XeroxYT-NTv7-for-GAS';
+// Source artwork from Xerox-Pro/XeroxYT-NTv7-for-GAS at fec69ad4b60f.
 const root=new URL('../public/',import.meta.url);
-const iconDir=new URL('../public/app-icons/',import.meta.url);
-await mkdir(fileURLToPath(iconDir),{recursive:true});
-
-async function fetchSource(name){
- const file='public/app-icons/'+name;
- const urls=[
-  `https://raw.githubusercontent.com/${sourceRepo}/${sourceCommit}/${file}`,
-  `https://api.github.com/repos/${sourceRepo}/contents/${file}?ref=${sourceCommit}`
- ];
- const errors=[];
- for(const url of urls){
-  try{
-   const response=await fetch(url,{headers:{'Accept':'application/vnd.github+json','User-Agent':'XeroxYT-Icon-Build'},signal:AbortSignal.timeout(12000)});
-   if(!response.ok){errors.push(`${response.status} ${new URL(url).hostname}`);continue;}
-   let bytes;
-   if(new URL(url).hostname==='api.github.com'){
-    const json=await response.json();
-    if(json.encoding!=='base64'||typeof json.content!=='string')throw new Error('Unexpected GitHub response');
-    bytes=Buffer.from(json.content.replace(/\\s/g,''),'base64');
-   }else bytes=Buffer.from(await response.arrayBuffer());
-   if(bytes.length<100||bytes.length>5_000_000)throw new Error('Invalid icon size');
-   const meta=await sharp(bytes).metadata();
-   if(meta.format!=='png'||!meta.width||!meta.height)throw new Error('Source is not a valid PNG');
-   return bytes;
-  }catch(error){errors.push(String(error.message||error));}
- }
- throw new Error('Unable to fetch GAS '+name+'; refusing to silently restore legacy artwork: '+errors.join('; '));
-}
-const light=await fetchSource('youtube.png');
-const dark=await fetchSource('youtube-dark.png');
-await Promise.all([writeFile(fileURLToPath(new URL('youtube.png',iconDir)),light),writeFile(fileURLToPath(new URL('youtube-dark.png',iconDir)),dark)]);
+const iconDir=new URL('app-icons/',root);
+const [light,dark]=await Promise.all([
+ readFile(new URL('youtube.png',iconDir)),
+ readFile(new URL('youtube-dark.png',iconDir)),
+]);
 
 const variants=[
  ['pwa-192x192-gas.png',192,light,'#ffffff',0],
