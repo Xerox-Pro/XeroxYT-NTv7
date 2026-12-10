@@ -471,6 +471,14 @@ def dispatch(cl, op, body):
                       "date": row.last_activity_at.isoformat(), "unread": row.read_state == 1,
                       "person": person(row.users[0]) if len(row.users) == 1 else None,
                       "preview": row.messages[0].text if row.messages and not row.messages[0].is_shh_mode else None} for row in threads], next_id)
+    if op == "search_messages":
+        query = field(body, "query", 120)
+        results = cl.direct_message_search(query)
+        return page([
+            {"id": str(item.id), "thread": str(thread.id), "title": thread.thread_title, "text": item.text}
+            for item, thread in results
+            if not thread.pending and not item.is_shh_mode and not item.visual_media and item.text
+        ][:30])
     if op == "approve_chat":
         return {"ok": bool(cl.direct_pending_approve(int(field(body, "id", 100, r"[0-9]+"))))}
     if op == "share_post":

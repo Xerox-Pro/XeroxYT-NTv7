@@ -162,6 +162,21 @@ class XerogramTest(unittest.TestCase):
         self.assertIsNone(response.json["items"][0]["expires"])
         cl.archive_stories_v1.assert_called_once_with(amount=24)
 
+    def test_message_search_omits_pending_and_ephemeral_messages(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        thread = Mock(id="44", thread_title="Chat", pending=False)
+        pending = Mock(id="45", thread_title="Pending", pending=True)
+        visible = Mock(id="4", text="matching message", is_shh_mode=False, visual_media=None)
+        hidden = Mock(id="5", text="hidden", is_shh_mode=True, visual_media=None)
+        disappearing = Mock(id="6", text="disappearing", is_shh_mode=False, visual_media=object())
+        cl.direct_message_search.return_value = [(visible, thread), (visible, pending), (hidden, thread), (disappearing, thread)]
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("search_messages", slot="a", query="matching")
+            self.assertEqual(self.post("search_messages", slot="a", query=" ").status_code, 400)
+        self.assertEqual(response.json["items"], [{"id": "4", "thread": "44", "title": "Chat", "text": "matching message"}])
+        cl.direct_message_search.assert_called_once_with("matching")
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

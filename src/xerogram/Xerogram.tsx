@@ -102,7 +102,7 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   const ownProfile = screen.op==='profile' && screen.args?.id===account.user.id;
   const newChat = screen.op === 'new_chat';
   const enabled = !newChat && (!['search', 'search_places'].includes(screen.op) || !!args.query);
-  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories'].includes(screen.op);
+  const cacheable = !['stories', 'story', 'highlight', 'notes', 'pending_inbox', 'share_post_targets', 'archived_posts', 'archived_stories', 'search_messages'].includes(screen.op);
   const scrollKey = JSON.stringify([account.user.id, screen.op, args.id || '', args.query || '']);
 
   function install(value: Page) {
@@ -346,6 +346,13 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
   function content(): ReactNode {
     if (!page) return busy ? <div aria-label="読み込み中" role="status" className="xg-skeleton" /> : null;
     const rows = page.items;
+    if (screen.op === 'search_messages') return rows.map(item => {
+      const row = item as {id: string; thread: string; title: string; text: string};
+      return <button className="xg-row xg-inbox-row" key={`${row.thread}:${row.id}`}
+        onClick={() => show('thread', row.title || 'チャット', row.thread)}>
+        <span><strong>{row.title || 'チャット'}</strong><small>{row.text}</small></span>
+      </button>;
+    });
     if (screen.op === 'pending_inbox') return rows.map(item => {
       const row = item as Thread;
       return <article className="xg-text-row" key={row.id}>
@@ -536,6 +543,14 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => setPhotos(!photos)}>{screen.op === 'stories' ? 'ストーリーを投稿' : screen.op === 'reels' ? 'リールを投稿' : '投稿を作成'}</button>}
     {screen.op==='stories' && <button className="xg-shortcut" onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリーを見る</button>}
+    {screen.op === 'inbox' && <form className="xg-inbox-tools" onSubmit={event => {
+      event.preventDefault();
+      const query = String(new FormData(event.currentTarget).get('query') || '').trim();
+      if (query) open({op:'search_messages', label:'メッセージ検索', args:{query}});
+    }}>
+      <input name="query" type="search" maxLength={120} aria-label="メッセージ本文" placeholder="メッセージ本文を検索" required />
+      <button className="xg-shortcut" type="submit">検索</button>
+    </form>}
     {screen.op === 'inbox' && <div className="xg-inbox-tools"><input type="search" aria-label="会話を検索" placeholder="会話を検索" value={filter} onChange={event => setFilter(event.target.value)} /><button className="xg-shortcut" onClick={() => open({ op: 'notes', label: 'ノート' })}>ノート</button><button className="xg-shortcut" onClick={() => open({op:'pending_inbox',label:'メッセージリクエスト'})}>リクエスト</button></div>}
     {screen.op==='highlights' && !!args.story && <button className="xg-shortcut" disabled={sending} onClick={() => {
       const title=window.prompt('新しいハイライトの名前');
