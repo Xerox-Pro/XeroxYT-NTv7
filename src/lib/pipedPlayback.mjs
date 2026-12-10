@@ -27,10 +27,35 @@ export async function requestPiped(id,signal,fetcher=apiFetch){
 }
 export function attachAudioSync(video,audio,onError=()=>{}){
  let disposed=false,waiting=false,pending=false;
- const seek=()=>{if(audio.readyState>=1&&Math.abs(audio.currentTime-video.currentTime)>.15){try{audio.currentTime=video.currentTime;}catch{}}};
+ const seek=()=>{
+  const target=video.currentTime;
+  if(audio.readyState<1||audio.seeking||Math.abs(audio.currentTime-target)<=.15)return;
+  const ranges=audio.seekable;
+  for(let index=0;index<ranges.length;index++){
+   if(target>=ranges.start(index)&&target<=ranges.end(index)){
+    try{audio.currentTime=target;}catch{}
+    break;
+   }
+  }
+ };
  const settings=()=>{audio.volume=video.volume;audio.muted=video.muted;audio.playbackRate=video.playbackRate;};
- const sync=()=>{if(disposed)return;settings();seek();if(video.paused||video.ended||video.seeking||waiting){audio.pause();return;}if(audio.paused&&!pending){pending=true;void audio.play().catch(()=>{if(!disposed&&!video.paused&&!waiting){video.pause();onError();}}).finally(()=>{pending=false;});}};
- const pause=()=>audio.pause(),wait=()=>{waiting=true;audio.pause();},playing=()=>{waiting=false;sync();},error=()=>{video.pause();onError();};
+ const sync=()=>{
+  if(disposed)return;
+  settings();
+  seek();
+  if(video.paused||video.ended||video.seeking||waiting){
+   audio.pause();
+   return;
+  }
+  if(!audio.paused||pending)return;
+  pending=true;
+  void audio.play().catch(failure=>{
+   if(disposed||video.paused||video.ended||video.seeking||waiting||failure?.name==='AbortError')return;
+   video.pause();
+   onError();
+  }).finally(()=>{pending=false;});
+ };
+ const pause=()=>audio.pause(),wait=()=>{waiting=true;audio.pause();},playing=()=>{waiting=false;sync();},error=()=>{if(!disposed){video.pause();onError();}};
  const events={play:sync,playing,pause,waiting:wait,seeking:wait,seeked:playing,timeupdate:sync,ratechange:settings,volumechange:settings,ended:pause};
  const ae={loadedmetadata:sync,canplay:sync,error};
  Object.entries(events).forEach(([n,fn])=>video.addEventListener(n,fn));Object.entries(ae).forEach(([n,fn])=>audio.addEventListener(n,fn));sync();
