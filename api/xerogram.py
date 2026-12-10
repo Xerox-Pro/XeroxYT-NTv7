@@ -444,7 +444,11 @@ def upload_photo(cl, op, body):
             return message(cl.direct_send_photo(paths[0], thread_ids=[int(ident(body))]))
         caption = field(body, "text", 2200, optional=True)
         if op == "upload_story":
-            return media(cl.photo_upload_to_story(paths[0], caption=caption, **story_upload_options(cl, body)))
+            resize_mode = field(body, "resizeMode", 4, r"fill|fit", optional=True)
+            options = story_upload_options(cl, body)
+            if resize_mode:
+                options["resize_mode"] = resize_mode
+            return media(cl.photo_upload_to_story(paths[0], caption=caption, **options))
         options = {**upload_location(cl, body), **upload_usertag(cl, body)}
         result = cl.photo_upload(paths[0], caption, **options) if len(paths) == 1 else cl.album_upload(paths, caption, **options)
         return media(result)

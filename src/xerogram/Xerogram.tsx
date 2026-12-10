@@ -118,6 +118,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
   const [knownLikes, setLikes] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState(false);
   const [coverUpdated, setCoverUpdated] = useState(false);
+  const [storyPhotoSelected, setStoryPhotoSelected] = useState(false);
   const [postPlace, setPostPlace] = useState<Place | null>(null);
   const [placeResults, setPlaceResults] = useState<Place[] | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
@@ -331,6 +332,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
         location: ['feed', 'stories', 'reels'].includes(screen.op) ? postPlace?.id : undefined,
         taggedUsername: String(values.get('taggedUsername') || '').trim() || undefined,
         ...(screen.op === 'stories' ? {
+          resizeMode: hasVideo ? undefined : values.get('storyResizeMode') || undefined,
           sharedPostCode: sharedPost?.args?.code,
           link: String(values.get('storyLink') || '').trim(),
           mention: String(values.get('storyMention') || '').trim(),
@@ -815,6 +817,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     {screen.op==='search' && <button className="xg-shortcut" onClick={() => open({op:'search_places',label:'場所を検索'})}>場所を検索</button>}
     {['feed', 'stories', 'reels'].includes(screen.op) && <button className="xg-shortcut" onClick={() => {
       setPostPlace(null);
+      setStoryPhotoSelected(false);
       setEditingPlaceFor('');
       resetPlaceSearch();
       setPhotos(!photos);
@@ -999,11 +1002,22 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
       {!thread && !!page?.cursor && <button className="xg-more" disabled={busy} onClick={() => void load(true)}>{busy ? '読み込み中…' : '続きを表示'}</button>}
     </div>
     {photos && <form className="xg-compose" onSubmit={upload}>
-      <input name="photos" type="file" accept={singlePhoto ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : ownHighlight ? 'カバー写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'}/>
+      <input name="photos" type="file" accept={singlePhoto ? 'image/jpeg,image/png,image/webp' : thread ? 'image/jpeg,image/png,image/webp,video/mp4,audio/mp4,audio/x-m4a,.m4a' : screen.op === 'reels' ? 'video/mp4' : 'image/jpeg,image/png,image/webp,video/mp4'} multiple={screen.op === 'feed'} required aria-label={ownProfile ? 'プロフィール写真を選択' : ownHighlight ? 'カバー写真を選択' : thread ? '写真・動画・音声を選択' : '写真または動画を選択'} onChange={event => {
+        if (screen.op !== 'stories') return;
+        const file = event.currentTarget.files?.[0];
+        setStoryPhotoSelected(!!file && !/\.mp4$/i.test(file.name) && file.type !== 'video/mp4');
+      }}/>
       {!thread && !singlePhoto && <input name="caption" maxLength={2200} placeholder="キャプション" aria-label="キャプション"/>}
       {['feed', 'reels'].includes(screen.op) && <input name="taggedUsername" maxLength={31}
         placeholder="@タグ付けするユーザー（任意）" aria-label="タグ付けするユーザー"/>}
       {screen.op === 'stories' && <>
+        {storyPhotoSelected && <div>
+          <label htmlFor="xg-story-resize">写真の表示</label>{' '}
+          <select id="xg-story-resize" name="storyResizeMode">
+            <option value="fill">画面いっぱい</option>
+            <option value="fit">全体を収める</option>
+          </select>
+        </div>}
         <input name="sharedPostUrl" type="url" maxLength={2048} placeholder="共有する投稿のリンク（任意）" aria-label="ストーリーで共有する投稿"/>
         <input name="storyLink" type="url" maxLength={2048} placeholder="リンク（任意）" aria-label="ストーリーに付けるリンク"/>
         <input name="storyMention" maxLength={31} placeholder="@ユーザー名（任意）" aria-label="ストーリーのメンション"/>

@@ -344,13 +344,14 @@ class XerogramTest(unittest.TestCase):
         Image.new("RGB", (16, 16)).save(image, "JPEG")
         photos = [base64.b64encode(image.getvalue()).decode()]
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
-            result = self.post("upload_story", slot="a", photos=photos, link="https://example.com/story")
+            result = self.post("upload_story", slot="a", photos=photos, link="https://example.com/story", resizeMode="fit")
             self.assertEqual(result.json["id"], "77_11")
             for url in ("javascript:alert(1)", "https://example.com:bad-port/story"):
                 invalid = self.post("upload_story", slot="a", photos=photos, link=url)
                 self.assertEqual(invalid.status_code, 400)
                 self.assertEqual(invalid.json, {"error": "STORY_LINK_INPUT"})
         cl.photo_upload_to_story.assert_called_once()
+        self.assertEqual(cl.photo_upload_to_story.call_args.kwargs["resize_mode"], "fit")
         self.assertEqual(str(cl.photo_upload_to_story.call_args.kwargs["links"][0].webUri), "https://example.com/story")
 
     def test_story_reshare_resolves_and_exposes_the_original_post(self):
