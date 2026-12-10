@@ -40,7 +40,7 @@ APIテストではInstagramの応答を模擬し、オリジン検証、XeroxYT�
 
 ### ブラウザとPython APIの結合テスト
 
-依存関係のインストールと本番用ビルドの後、ローカルHTTPSでブラウザからFlaskのAPIへ接続する。CloudflareとInstagramの応答を模擬し、ログイン、Cookieの発行、フィード取得、再読み込み後のセッション復元、ログアウトを確認する。
+依存関係のインストールと本番用ビルドの後、ローカルHTTPSでブラウザからFlaskのAPIへ接続する。CloudflareとInstagramの応答を模擬し、ログイン、Cookieの発行、フィード取得、再読み込み後のセッション復元、ログアウト、二段階認証の失敗と再試行を確認する。
 
 ```bash
 npx playwright-core install chromium

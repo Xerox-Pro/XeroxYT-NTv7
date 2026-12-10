@@ -75,7 +75,33 @@ try {
   await page.getByRole('button', { name: 'Instagramからログアウト', exact: true }).click();
   await page.getByRole('heading', { name: 'Instagramに接続', exact: true }).waitFor();
   assert.equal(await cookie(), undefined);
-  console.log('Xerogram browser integration passed.');
+  const username = page.getByLabel('ユーザー名', { exact: true });
+  const password = page.getByLabel('パスワード', { exact: true });
+  const code = page.getByLabel('認証コード', { exact: true });
+  await username.fill('sample_2fa');
+  await password.fill('fixture-only');
+  await page.getByRole('button', {name: '接続', exact: true}).click();
+  await code.waitFor();
+  assert.equal(await username.inputValue(), 'sample_2fa');
+  const pendingCookie = async () => (await page.context().cookies(endpoint))
+    .find(item => item.name === '__Secure-xerogram-verify');
+  assert.ok((await pendingCookie())?.httpOnly);
+  assert.equal(await cookie(), undefined);
+
+  const confirm = page.getByRole('button', { name: '認証コードを確認', exact: true });
+  await password.fill('fixture-only');
+  await code.fill('000000');
+  await confirm.click();
+  await page.getByText('認証コードを確認できませんでした。最新のコードを入力してください。', { exact: true }).waitFor();
+  assert.ok(await pendingCookie());
+
+  await password.fill('fixture-only');
+  await code.fill('123-456');
+  await confirm.click();
+  await post.waitFor();
+  assert.ok(await cookie());
+  assert.equal(await pendingCookie(), undefined);
+  console.log('Xerogram browser integration passed, including two-factor verification.');
 } finally {
   try {
     await browser?.close();

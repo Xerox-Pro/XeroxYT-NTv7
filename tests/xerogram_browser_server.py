@@ -22,7 +22,15 @@ def site_session(url, headers, **kwargs):
     return SimpleNamespace(status_code=200, json=lambda: {"user": {"id": "test"}})
 
 def login(client, username, password, verification_code):
-    assert (username, password, verification_code) == ("sample", "fixture-only", "")
+    assert password == "fixture-only"
+    if username == "sample_2fa":
+        if not verification_code:
+            client.uuid = "fixture-verification-device"
+        assert client.uuid == "fixture-verification-device"
+        if verification_code != "123456":
+            raise service.ig.TwoFactorRequired("Fixture verification")
+    else:
+        assert username == "sample" and not verification_code
     client.authorization_data = {"ds_user_id": "33"}
     return True
 
