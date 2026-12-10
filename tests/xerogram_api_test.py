@@ -204,6 +204,26 @@ class XerogramTest(unittest.TestCase):
         cl.media_comment_replies_chunk.assert_called_once_with("77_11", "2", max_amount=24, min_id="prev")
         cl.media_comment.assert_called_once_with("77_11", "reply", replied_to_comment_id=2)
 
+    def test_profile_links_filter_unsafe_urls_and_validate_removal(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = "11"
+        cl.user_medias_paginated_v1.return_value = ([], "")
+        cl.user_info_v1.return_value = {
+            "pk": "11", "bio_links": [
+                {"link_id": "23", "url": "https://example.com/page", "title": "Website"},
+                {"link_id": "24", "url": "javascript:alert(1)"},
+                {"link_id": "25", "url": "https://name@example.com/path"},
+            ],
+        }
+        cl.remove_bio_links.return_value = {"status": "ok"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            response = self.post("profile", slot="a", id="11")
+            self.assertEqual(response.json["user"]["links"], [{"id": "23", "url": "https://example.com/page", "title": "Website"}])
+            self.assertEqual(self.post("remove_profile_link", slot="a", id="23").json, {"ok": True})
+            self.assertEqual(self.post("remove_profile_link", slot="a", id="24_25").status_code, 400)
+        cl.remove_bio_links.assert_called_once_with([23])
+
     def test_existing_group_invite_validates_member_ids(self):
         self.cookie()
         cl = Mock(spec=x.Client)

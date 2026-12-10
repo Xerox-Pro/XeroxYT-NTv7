@@ -1,6 +1,6 @@
 import { createStore, delMany, get, keys, set } from 'idb-keyval';
 
-export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; followers?: number; following?: number; follows?: boolean; blocked?: boolean; closeFriend?: boolean; postsMuted?: boolean; storiesMuted?: boolean; private?: boolean };
+export type Person = { id: string; username: string; name?: string; avatar?: string; bio?: string; links?: {id?: string; url: string; title?: string}[]; followers?: number; following?: number; follows?: boolean; blocked?: boolean; closeFriend?: boolean; postsMuted?: boolean; storiesMuted?: boolean; private?: boolean };
 export type Account = { slot: string; user: Person; cache: string };
 export type Asset = { image?: string; video?: string };
 export type Post = Asset & { id: string; pk: string; user?: Person; caption?: string; liked?: boolean; saved?: boolean; likes?: number; items?: Asset[]; expires?: string };

@@ -246,6 +246,9 @@ html .xg-shell .xg-picker{background:var(--xg-panel);color:var(--xg-ink);border-
 .xg-story-strip { max-width: 590px; padding-top: .5rem; margin-bottom: 1rem; }
 .xg-story-strip button > span { background: linear-gradient(150deg, #4aafe5, #8452e9 56%, #e279a5); }
 .xg-profile-card { display: flow-root; padding: 1.2rem; border: 1px solid var(--xg-line); }
+.xg-profile-links { display: grid; gap: .35rem; list-style: none; padding: 0; }
+.xg-profile-links li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.xg-profile-links a { color: var(--xg-accent); text-decoration: underline; overflow-wrap: anywhere; }
 .xg-gallery { gap: .65rem; }
 .xg-gallery button { border-radius: .85rem; }
 .xg-dm-layout { grid-template-columns: minmax(230px, 33%) minmax(0, 1fr); }

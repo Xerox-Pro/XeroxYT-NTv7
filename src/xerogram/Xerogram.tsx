@@ -592,6 +592,18 @@ function Section({ account, screen, back, open, activeThread }: { account: Accou
       {page?.user && <article className="xg-profile-card">
         <Avatar person={page.user}/><h3>{page.user.name || page.user.username}</h3>
         <p>@{page.user.username}</p><p>{page.user.bio}</p>
+        {!!page.user.links?.length && <ul className="xg-profile-links">
+          {page.user.links.map((link, index) => <li key={link.id || `${link.url}:${index}`}>
+            <a href={link.url} target="_blank" rel="noopener noreferrer">{link.title || link.url}</a>
+            {account.user.id === page.user.id && link.id && <button className="xg-shortcut" disabled={sending}
+              aria-label={`${link.title || link.url} を削除`}
+              onClick={() => {
+                if (window.confirm('プロフィールからこのリンクを削除しますか？')) {
+                  void action('remove_profile_link', {id:link.id}, () => void load());
+                }
+              }}>削除</button>}
+          </li>)}
+        </ul>}
         <div className="xg-actions">
           <button onClick={() => show('followers', 'フォロワー', page.user.id)}>フォロワー {page.user.followers}</button>
           <button onClick={() => show('following', 'フォロー中', page.user.id)}>フォロー中 {page.user.following}</button>

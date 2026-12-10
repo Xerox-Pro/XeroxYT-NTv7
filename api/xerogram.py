@@ -223,6 +223,18 @@ def media_url(value):
     return None
 
 
+def profile_link(value):
+    if not isinstance(value, str) or not value or any(ch.isspace() for ch in value) or chr(92) in value:
+        return None
+    try:
+        url = urlsplit(value)
+        if url.scheme in ("http", "https") and url.hostname and not url.username and not url.password:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
 def person(item):
     item = as_dict(item)
     return {"id": str(item.get("pk") or item.get("id") or ""), "username": item.get("username"),
@@ -372,7 +384,16 @@ def dispatch(cl, op, body):
     if op == "profile":
         user = ident(body)
         items, next_id = cl.user_medias_paginated_v1(user, amount=18, end_cursor=cursor)
-        profile = person(cl.user_info_v1(user))
+        info = as_dict(cl.user_info_v1(user))
+        profile = person(info)
+        links = []
+        for item in info.get("bio_links") or []:
+            link = as_dict(item)
+            url = profile_link(link.get("url"))
+            if url:
+                links.append({"id": link.get("link_id"), "url": url, "title": link.get("title")})
+        fallback = profile_link(info.get("external_url"))
+        profile["links"] = links or ([{"url": fallback}] if fallback else [])
         if str(cl.user_id) != user and not cursor:
             relationship = cl.user_friendship_v1(user)
             profile.update(follows=relationship.following, blocked=relationship.blocking,
@@ -385,6 +406,10 @@ def dispatch(cl, op, body):
         return page([person(item) for item in items], next_id)
     if op in ("follow", "unfollow"):
         return {"ok": (cl.user_follow if op == "follow" else cl.user_unfollow)(ident(body))}
+    if op == "remove_profile_link":
+        link_id = int(field(body, "id", 30, r"[0-9]+"))
+        result = cl.remove_bio_links([link_id])
+        return {"ok": result.get("status") == "ok"}
     if op == "edit_profile":
         return {"user": person(cl.account_edit(full_name=field(body, "name", 64),
                                                biography=field(body, "bio", 150, optional=True)))}
