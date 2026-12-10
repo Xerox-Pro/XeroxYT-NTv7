@@ -429,6 +429,33 @@ class XerogramTest(unittest.TestCase):
         cl.media_edit.assert_called_once_with("77_11", caption="New caption", title="Existing title",
                                              usertags=existing.usertags, location=existing.location)
 
+    def test_own_post_tag_edits_preserve_other_fields_and_tags(self):
+        self.cookie()
+        cl = Mock(spec=x.Client)
+        cl.user_id = 11
+        existing = x.Usertag(user={"pk": "22", "username": "first"}, x=0.2, y=0.3)
+        location = object()
+        current = SimpleNamespace(user=SimpleNamespace(pk=11), resources=[], product_type="feed",
+                                  usertags=[existing], caption_text="Caption", location=location, title="Title")
+        cl.media_info.return_value = current
+        cl.user_info_by_username_v1.return_value = {"pk": "33", "username": "second"}
+        cl.media_edit.return_value = {"status": "ok"}
+        with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
+            added = self.post("add_post_tag", slot="a", id="77_11", taggedUsername="@second")
+            self.assertEqual([p["id"] for p in added.json["taggedPeople"]], ["22", "33"])
+            updated = cl.media_edit.call_args.kwargs["usertags"]
+            self.assertIs(updated[0], existing)
+            current.usertags = updated
+            removed = self.post("remove_post_tag", slot="a", id="77_11", user="33")
+            self.assertEqual([p["id"] for p in removed.json["taggedPeople"]], ["22"])
+            current.user.pk = 99
+            self.assertEqual(self.post("remove_post_tag", slot="a", id="77_11", user="22").status_code, 400)
+        self.assertEqual(cl.media_edit.call_count, 2)
+        for call in cl.media_edit.call_args_list:
+            self.assertEqual(call.kwargs["caption"], "Caption")
+            self.assertEqual(call.kwargs["title"], "Title")
+            self.assertIs(call.kwargs["location"], location)
+
     def test_media_deduplicates_account_tags_across_carousel_images(self):
         first = {"user": {"pk": "22", "username": "first"}}
         second = {"user": {"pk": "33", "username": "second"}}

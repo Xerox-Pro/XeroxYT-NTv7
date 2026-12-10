@@ -386,7 +386,6 @@ def upload_usertag(cl, body):
     return {"usertags": [Usertag(user=as_dict(user), x=0.5, y=0.5)]}
 
 
-
 def upload_photo(cl, op, body):
     photos = body.get("photos")
     max_count = 6 if op == "upload_post" else 1
@@ -623,10 +622,26 @@ def dispatch(cl, op, body):
         methods = {"like": cl.media_like, "unlike": cl.media_unlike, "save": cl.media_save,
                    "unsave": cl.media_unsave, "delete_post": cl.media_delete}
         return {"ok": methods[op](ident(body))}
-    if op in ("edit_post", "edit_post_location"):
+    if op in ("edit_post", "edit_post_location", "add_post_tag", "remove_post_tag"):
         media_id = ident(body)
         current = cl.media_info(media_id)
-        if op == "edit_post_location":
+        usertags = current.usertags
+        editing_tags = op in ("add_post_tag", "remove_post_tag")
+        if editing_tags:
+            if str(current.user.pk) != str(cl.user_id) or current.resources or current.product_type == "igtv":
+                raise Failure("INPUT", 400)
+            caption, location = current.caption_text or "", current.location
+            if op == "add_post_tag":
+                update = upload_usertag(cl, body).get("usertags")
+                if not update:
+                    raise Failure("INPUT", 400)
+                tag, = update
+                if not any(existing.user.pk == tag.user.pk for existing in usertags):
+                    usertags = [*usertags, tag]
+            else:
+                user_id = field(body, "user", 100, r"[0-9]+")
+                usertags = [tag for tag in usertags if str(tag.user.pk) != user_id]
+        elif op == "edit_post_location":
             if "location" not in body:
                 raise Failure("INPUT", 400)
             location = upload_location(cl, body).get("location")
@@ -635,8 +650,11 @@ def dispatch(cl, op, body):
             caption = field(body, "text", 2200, optional=True)
             location = current.location
         result = cl.media_edit(media_id, caption=caption, title=current.title or "",
-                               usertags=current.usertags, location=location)
-        return {"ok": result.get("status") == "ok"}
+                               usertags=usertags, location=location)
+        response = {"ok": result.get("status") == "ok"}
+        if editing_tags and response["ok"]:
+            response["taggedPeople"] = [person(tag.user) for tag in usertags]
+        return response
     if op in ("comments", "comment_replies"):
         media_id = ident(body)
         if op == "comment_replies":

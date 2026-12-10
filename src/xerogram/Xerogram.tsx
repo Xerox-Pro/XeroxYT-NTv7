@@ -362,6 +362,11 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
     const liked = knownLikes[post.id] ?? (screen.op==='liked' || post.liked);
     const activeStory = screen.op === 'story' || screen.op === 'story_by_id';
     const isStory = activeStory || ['highlight', 'archived_stories'].includes(screen.op);
+    const canEditTags = !isStory && post.user?.id === account.user.id && !post.items?.length && post.product !== 'igtv';
+    const changeTag = (op: 'add_post_tag' | 'remove_post_tag', params: Args) =>
+      void action<{taggedPeople: Person[]}>(op, {id: post.id, ...params}, result =>
+        updateItems(items => items.map(item => (item as Post).id === post.id
+          ? {...(item as Post), taggedPeople: result.taggedPeople} : item)));
     if (activeStory && post.expires && Date.parse(post.expires) < Date.now()) return null;
     return <article className={'xg-post' + (screen.op === 'reels' ? ' xg-reel' : '')} key={post.id}>
       {post.user && <button className="xg-person" onClick={() => profile(post.user)}><Avatar person={post.user}/><strong>@{post.user.username}</strong></button>}
@@ -395,13 +400,24 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
           {selection !== undefined && <small role="status">投票しました</small>}
         </fieldset>;
       })}
-      {!!post.taggedPeople?.length && <details className="xg-post-tags">
-        <summary>タグ付けされた人 {post.taggedPeople.length}人</summary>
-        <div className="xg-actions">{post.taggedPeople.map(person => (
-          <button key={person.id} className="xg-person" onClick={() => show('profile', '@' + person.username, person.id)}>
-            <Avatar person={person}/>@{person.username}
-          </button>
-        ))}</div>
+      {(canEditTags || !!post.taggedPeople?.length) && <details className="xg-post-tags">
+        <summary>タグ付けされた人 {post.taggedPeople?.length || 0}人</summary>
+        <div className="xg-actions">{post.taggedPeople?.map(person => (
+          <div className="xg-actions" key={person.id}>
+            <button className="xg-person" onClick={() => show('profile', '@' + person.username, person.id)}>
+              <Avatar person={person}/>@{person.username}
+            </button>
+            {canEditTags && <button disabled={sending} aria-label={'@' + person.username + ' のタグを外す'}
+              onClick={() => {
+                if (window.confirm('@' + person.username + ' のタグを外しますか？')) changeTag('remove_post_tag', {user:person.id});
+              }}>外す</button>}
+          </div>
+        ))}
+          {canEditTags && <button disabled={sending} onClick={() => {
+            const username = window.prompt('タグ付けするユーザー名')?.trim();
+            if (username) changeTag('add_post_tag', {taggedUsername:username});
+          }}>タグを追加</button>}
+        </div>
       </details>}
       <div className="xg-actions">
         {isStory ? <>
