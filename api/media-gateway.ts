@@ -1,3 +1,4 @@
+import { providerOrigins } from '../src/lib/invidiousStreams.mjs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -16,7 +17,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const request = new Request(url, {method: req.method, headers: req.headers as HeadersInit, signal: controller.signal});
   const token = process.env.MEDIA_RELAY_TOKEN;
   let response;
-  if (token && url.pathname === '/api/media-track' && req.method === 'GET') {
+  const mediaUrl = url.searchParams.get('url');
+  if (url.searchParams.get('kind') === 'hls' &&
+      mediaUrl && providerOrigins.some(origin => mediaUrl.startsWith(origin + '/api/manifest/'))) {
+    response = await handleMediaRequest(request, process.env);
+  }
+  if (!response?.ok && token && url.pathname === '/api/media-track' && req.method === 'GET') {
+    await response?.body?.cancel();
     const relay = new URL(url.pathname + url.search, 'https://xeroxyt-ntv7-media.xeroxapps.workers.dev');
     const headers = new Headers({Authorization: 'Bearer ' + token});
     const range = request.headers.get('Range');
@@ -26,7 +33,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     } catch {
       response = new Response(null, {status: 502});
     }
-  } else {
+  } else if (!response) {
     response = await handleMediaRequest(request, process.env);
   }
   if (!response) return res.writeHead(404).end();

@@ -48,13 +48,23 @@ async function resolveFromProviders(id, origins, signal) {
 async function serveTrack(request, query, origin) {
   const url = mediaUrl(query.get('url'), origin);
   const kind = query.get('kind');
-  const range = request.headers.get('Range');
+  let range = request.headers.get('Range');
   const mime = query.get('mime') || '';
-  if (!url || !['download','hls'].includes(kind) || (range && !/^bytes=\d+-\d*$/.test(range))) return failure(400, 'Invalid media request');
-  if (kind === 'download' && (!/^\/(videoplayback)(?:\/|$)/.test(url.pathname) || !/^(video|audio)\/(mp4|webm|mpeg)$/.test(mime))) return failure(400, 'Invalid download format');
+  if (!url || !['download','playback','hls'].includes(kind) || (range && !/^bytes=\d+-\d*$/.test(range))) return failure(400, 'Invalid media request');
+  if (kind !== 'hls' && (!/^\/(videoplayback)(?:\/|$)/.test(url.pathname) || !/^(video|audio)\/(mp4|webm|mpeg)$/.test(mime))) return failure(400, 'Invalid download format');
 
+  if (kind === 'playback') {
+    const match = /^bytes=(\d+)-(\d*)$/.exec(range || 'bytes=0-');
+    const start = Number(match?.[1]);
+    const end = match?.[2] ? Number(match[2]) : start + 2 * 1024 * 1024 - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) return failure(416, 'Invalid range');
+    range = 'bytes=' + start + '-' + Math.min(end, start + 2 * 1024 * 1024 - 1);
+  }
   const upstream = await fetchMedia(url, origin, range, request.signal);
-  if (!upstream.ok || !upstream.body) return failure(502, 'Media unavailable');
+  if (!upstream.ok || !upstream.body || (kind === 'playback' && upstream.status !== 206)) {
+    await upstream.body?.cancel();
+    return failure(upstream.status === 416 ? 416 : 502, 'Media unavailable');
+  }
   const type = upstream.headers.get('Content-Type') || '';
   if (kind === 'hls' && (/mpegurl/i.test(type) || url.pathname.includes('/manifest/'))) {
     const playlist = await upstream.text();
@@ -71,7 +81,7 @@ async function serveTrack(request, query, origin) {
     await upstream.body.cancel();
     return failure(413, 'Track exceeds size limit');
   }
-  const responseHeaders = new Headers({...headers, 'Content-Type': kind === 'download' ? mime : type, 'X-Content-Type-Options': 'nosniff'});
+  const responseHeaders = new Headers({...headers, 'Content-Type': kind === 'hls' ? type : mime, 'X-Content-Type-Options': 'nosniff'});
   for (const name of ['Content-Length','Content-Range','Accept-Ranges']) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
