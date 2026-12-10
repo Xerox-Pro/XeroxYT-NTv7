@@ -807,7 +807,7 @@ function Section({ account, screen, back, open, reconnect, activeThread }: { acc
             }}>外部リンクを追加</button>}
             <button disabled={sending} onClick={()=>setPhotos(value=>!value)}>プロフィール写真を変更</button>
             <button onClick={()=>show('story','自分のストーリー',account.user.id)}>自分のストーリー</button>
-            <button onClick={()=>open({op:'archived_stories',label:'最近のアーカイブ済みストーリー'})}>アーカイブ済みストーリー</button>
+            <button onClick={()=>open({op:'archived_stories',label:'アーカイブ済みストーリー'})}>アーカイブ済みストーリー</button>
             <button onClick={()=>open({op:'archived_posts',label:'アーカイブ済みの投稿'})}>アーカイブ済みの投稿</button>
             <button onClick={()=>open({op:'liked',label:'いいねした投稿'})}>いいねした投稿</button>
             <button onClick={() => open({ op: 'saved', label: '保存済み投稿' })}><Bookmark size={16}/> 保存済み</button>

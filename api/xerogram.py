@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from flask import Flask, g, has_request_context, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 from instagrapi import Client, exceptions as ig
-from instagrapi.extractors import extract_direct_thread, extract_media_v1
+from instagrapi.extractors import extract_direct_thread, extract_media_v1, extract_story_v1
 from instagrapi.utils.video import read_video_metadata
 
 app = Flask(__name__)
@@ -694,7 +694,17 @@ def dispatch(cl, op, body):
         tray = cl.get_reels_tray_feed().get("tray", [])
         return page([person(item["user"]) for item in tray[:60] if item.get("user")])
     if op == "archived_stories":
-        return page([media(row) for row in cl.archive_stories_v1(amount=24)])
+        days, next_id = cl.archive_story_days_paginated_v1(end_cursor=cursor, include_memories=False)
+        items = []
+        for start in range(0, len(days), 50):
+            day_ids = [day.id for day in days[start:start + 50]]
+            # Use the library's archive batch protocol for just the present page of days.
+            data = cl.with_default_data({"reel_ids": day_ids, "reason": "on_tap",
+                                         "source": "archive", "batch_size": len(day_ids)})
+            result = cl.private_request("feed/reels_media_stream/", data=data)
+            for reel in Client._archive_story_reels(result):
+                items.extend(media(extract_story_v1(row)) for row in reel.get("items", []))
+        return page(items, next_id)
     if op == "story_by_id":
         story_id = field(body, "id", 30, r"[0-9]+")
         username = field(body, "username", 30, r"[A-Za-z0-9_.]+")

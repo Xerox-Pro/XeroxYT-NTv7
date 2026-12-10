@@ -241,12 +241,22 @@ class XerogramTest(unittest.TestCase):
     def test_story_archive_reads_from_the_connected_account(self):
         self.cookie()
         cl = Mock(spec=x.Client)
-        cl.archive_stories_v1.return_value = [{"pk": "77", "id": "77_11"}]
+        day_id = "archiveDay:2026-12-10"
+        cl.archive_story_days_paginated_v1.return_value = ([SimpleNamespace(id=day_id)], "older")
+        cl.with_default_data.side_effect = lambda data: data
+        cl.private_request.return_value = {
+            day_id: {"items": [{"pk": "77", "id": "77_11", "media_type": 1, "taken_at": 1720000000,
+                               "user": {"pk": "11", "username": "sample"}}]},
+        }
         with patch.object(x, "site_owner", return_value=("owner", "session")), patch.object(x, "client", return_value=cl):
-            response = self.post("archived_stories", slot="a")
+            response = self.post("archived_stories", slot="a", cursor="previous")
         self.assertEqual(response.json["items"][0]["id"], "77_11")
         self.assertIsNone(response.json["items"][0]["expires"])
-        cl.archive_stories_v1.assert_called_once_with(amount=24)
+        self.assertEqual(response.json["cursor"], "older")
+        cl.archive_story_days_paginated_v1.assert_called_once_with(end_cursor="previous", include_memories=False)
+        cl.private_request.assert_called_once_with("feed/reels_media_stream/", data={
+            "reel_ids": [day_id], "reason": "on_tap", "source": "archive", "batch_size": 1,
+        })
 
     def test_message_search_omits_pending_and_ephemeral_messages(self):
         self.cookie()
