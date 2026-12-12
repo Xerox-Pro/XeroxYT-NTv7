@@ -4,8 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/account/realtime/events.ts": {"maxDuration": 300},
-    "api/xerogram.py": {"maxDuration": 40}
+    "api/account/realtime/events.ts": {"maxDuration": 300}
   },
   "routes": [
     {

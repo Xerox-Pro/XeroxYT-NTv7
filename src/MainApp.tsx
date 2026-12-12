@@ -217,25 +217,25 @@ export default function MainApp() {
 
   useEffect(() => {
     if (view === 'search' && searchQuery) {
-      document.title = `${searchQuery} - XeroxYT-NTv7`;
+      document.title = `${searchQuery} - XeroxYT-NT2`;
     } else if (view === 'shorts') {
-      document.title = 'ショート - XeroxYT-NTv7';
+      document.title = 'ショート - XeroxYT-NT2';
     } else if (view === 'home') {
-      document.title = 'XeroxYT-NTv7';
+      document.title = 'XeroxYT-NT2';
     } else if (view === 'subscriptions') {
-      document.title = '登録チャンネル - XeroxYT-NTv7';
+      document.title = '登録チャンネル - XeroxYT-NT2';
     } else if (view === 'library') {
-      document.title = 'ライブラリ - XeroxYT-NTv7';
+      document.title = 'ライブラリ - XeroxYT-NT2';
     } else if (view === 'history') {
-      document.title = '履歴 - XeroxYT-NTv7';
+      document.title = '履歴 - XeroxYT-NT2';
     } else if (view === 'system') {
-      document.title = 'システム設定 - XeroxYT-NTv7';
+      document.title = 'システム設定 - XeroxYT-NT2';
     } else if (view === 'settings') {
-      document.title = '表示・再生設定 - XeroxYT-NTv7';
+      document.title = '表示・再生設定 - XeroxYT-NT2';
     } else if (view === 'announcements') {
-      document.title = 'お知らせ - XeroxYT-NTv7';
+      document.title = 'お知らせ - XeroxYT-NT2';
     } else if (view === 'license') {
-      document.title = 'ライセンス & 製作者クレジット - XeroxYT-NTv7';
+      document.title = 'ライセンス & 製作者クレジット - XeroxYT-NT2';
     }
   }, [view, searchQuery]);
 
@@ -1131,6 +1131,17 @@ export default function MainApp() {
               className="w-full"
             >
               {view==='search'&&searchQuery&&<div className="mobile-search-filters no-scrollbar" aria-label="検索結果の絞り込み">{['すべて','ショート','未視聴','視聴済み','動画'].map(filter=><button type="button" key={filter} aria-pressed={filter==='ショート'?searchParams.get('type')==='shorts':filter==='動画'?searchParams.get('type')==='video':filter==='すべて'?(!searchParams.get('type')&&mobileSearchFilter==='すべて'):mobileSearchFilter===filter} onClick={()=>{if(filter==='ショート'||filter==='動画'||filter==='すべて'){const next=new URLSearchParams(searchParams);if(filter==='すべて')next.delete('type');else next.set('type',filter==='ショート'?'shorts':'video');navigate('/results?'+next);}else setMobileSearchFilter(filter);}}>{filter}</button>)}</div>}
+              {view === 'home' && (
+                <details className="mx-3 my-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-3 text-sm">
+                  <summary className="cursor-pointer font-bold">バグ報告・機能の要望</summary>
+                  <form className="mt-3 grid gap-3" action="https://github.com/Xerox-Pro/XeroxYT-NTv7/issues/new" method="get" target="_blank" rel="noopener noreferrer">
+                    <label>件名<input className="mt-1 block w-full rounded-lg border bg-transparent p-2" required pattern=".*\S.*" maxLength={80} name="title" placeholder="例）ホームで動画が開けない" /></label>
+                    <label>内容<textarea className="mt-1 block w-full rounded-lg border bg-transparent p-2" required maxLength={500} rows={4} name="body" placeholder="発生した手順や、追加してほしい機能を書いてください。" /></label>
+                    <p>GitHubへのログインが必要です。次の画面で投稿すると公開されます。入力内容はURLにも含まれます。個人情報やパスワードは書かないでください。</p>
+                    <button className="justify-self-start rounded-lg bg-blue-700 px-4 py-2 font-bold text-white" type="submit">GitHubで投稿内容を確認 ↗</button>
+                  </form>
+                </details>
+              )}
               {/* カテゴリーバー（ホーム ＆ 検索画面のみ） */}
               {view === 'home' && googleStatusReady && !userInfo && !displayPrefs.hideCategories && (
                 <CategoryBar

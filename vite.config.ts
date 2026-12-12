@@ -25,8 +25,8 @@ export default defineConfig(({mode}) => {
         ],
         manifest: {
           id: '/',
-          name: 'XeroxYT-NTv7',
-          short_name: 'XeroxYT-NTv7',
+          name: 'XeroxYT-NT2',
+          short_name: 'XeroxYT-NT2',
           description: 'A refined, modern video sharing platform frontend.',
           theme_color: '#ffffff',
           background_color: '#ffffff',

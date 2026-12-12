@@ -150,7 +150,7 @@ export default function ChannelPage({
         const data = await fetchJSON(`/api/channel/${encodeURIComponent(channelId)}?v=2`);
         setChannelData(data);
         if (data && data.title) {
-          document.title = `${data.title} - XeroxYT-NTv7 for GAS`;
+          document.title = `${data.title} - XeroxYT-NT2 for GAS`;
         }
         setVideoList(data.videos || []);
         setShortList((data.shortVideos || []).filter((v: Video) => v.isShort));

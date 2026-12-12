@@ -405,10 +405,10 @@ export default function Navbar({
       </AnimatePresence>
 
       <div className="navbar-brand flex items-center gap-4 shrink-0">
-        <button type="button" className="flex items-center gap-2 whitespace-nowrap font-bold" onClick={onHome} aria-label="XeroxYT-NTv7のホーム">
+        <button type="button" className="flex items-center gap-2 whitespace-nowrap font-bold" onClick={onHome} aria-label="XeroxYT-NT2のホーム">
           <img className="app-icon-light object-contain" src="/app-icons/youtube.png" width={48} height={32} alt=""/>
           <img className="app-icon-dark object-contain" src="/app-icons/youtube-dark.png" width={48} height={32} alt=""/>
-          <span className="hidden leading-none tracking-tight md:inline md:text-[20px]">XeroxYT-NTv7</span>
+          <span className="hidden leading-none tracking-tight md:inline md:text-[20px]">XeroxYT-NT2</span>
         </button>
       </div>
       

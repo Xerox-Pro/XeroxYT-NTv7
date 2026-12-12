@@ -310,10 +310,10 @@ export default function VideoPlayer({
     }
   };
 
-  // ドキュメントタイトルの更新 (動画表示時: タイトル - XeroxYT-NTv7 for GAS)
+  // ドキュメントタイトルの更新 (動画表示時: タイトル - XeroxYT-NT2 for GAS)
   useEffect(() => {
     if (!isMini && activeVideo && activeVideo.title) {
-      document.title = `${activeVideo.title} - XeroxYT-NTv7 for GAS`;
+      document.title = `${activeVideo.title} - XeroxYT-NT2 for GAS`;
     }
   }, [activeVideo.title, isMini]);
 
