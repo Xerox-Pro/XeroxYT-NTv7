@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {generateKeyPairSync,createHash} from 'node:crypto';
+import {buildSync} from 'esbuild';
+import worker from '../cloudflare/feedback/worker.mjs';
+
+test('encrypted inbox, rate limit and single-use maintenance read',async()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec(readFileSync('cloudflare/feedback/schema.sql','utf8'));
+ const DB={prepare:sql=>({bind:(...v)=>({first:()=>sqlite.prepare(sql).get(...v),all:()=>({results:sqlite.prepare(sql).all(...v)})})})};
+ const keys=generateKeyPairSync('rsa',{modulusLength:2048});
+ const pub=keys.publicKey.export({format:'der',type:'spki'}).toString('base64');
+ const env={DB,TOKEN:'a'.repeat(64),PRIVATE_KEY:keys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64')};
+ const source=readFileSync('src/components/Feedback.tsx','utf8').replace(/const publicKey='[^']+';/,"const publicKey='"+pub+"';");
+ const js=buildSync({stdin:{contents:source,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,format:'esm'}).outputFiles[0].text;
+ const {seal}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+ const call=(method,body,token=env.TOKEN,path='/reports')=>worker.fetch(new Request('https://local.test'+path,{method,headers:{Authorization:'Bearer '+token,'X-Sender':'test'},body}),env);
+ const input={kind:'bug',title:'報告',body:'本文テスト'};
+ const body=JSON.stringify(await seal(input));
+ assert.notEqual(body,JSON.stringify(await seal(input)));
+ assert.equal((await call('GET',undefined,'bad')).status,403);
+ assert.equal((await call('POST',JSON.stringify(input))).status,400);
+ for(let i=0;i<5;i++)assert.equal((await call('POST',body)).status,201);
+ assert.equal((await call('POST',body)).status,429);
+ assert.equal(sqlite.prepare('SELECT envelope FROM ntv7_feedback').get().envelope,body);
+ assert(!body.includes(input.body));
+ assert.equal((await (await call('GET')).json()).items[0].body,input.body);
+ const nonce='b'.repeat(64);
+ sqlite.prepare('INSERT INTO ntv7_feedback_reads VALUES(?,?)').run(createHash('sha256').update(nonce).digest('hex'),Date.now()+60000);
+ const read=()=>call('POST',undefined,nonce,'/maintenance');
+ assert.equal((await read()).status,200);
+ assert.equal((await read()).status,403);
+ sqlite.close();
+});
+
+test('Vercel uses server session for master access',async t=>{
+ const js=buildSync({entryPoints:['api/[...path].ts'],bundle:true,write:false,format:'esm'}).outputFiles[0].text;
+ const original=globalThis.fetch;
+ const env=process.env;
+ process.env={API_BASE_URL_1:'https://test.workers.dev',NT_FEEDBACK_TOKEN:'test-only'};
+ t.after(()=>{globalThis.fetch=original;process.env=env});
+ let user=null,reads=0;
+ globalThis.fetch=async url=>{
+   if(String(url).endsWith('/health'))return Response.json({ok:true});
+   if(String(url).endsWith('/session'))return Response.json({user});
+   reads++;
+   return Response.json({items:[]});
+ };
+ const {default:handler}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+ const get=()=>handler(new Request('https://app.test/api/feedback?admin=true'));
+ assert.equal((await get()).status,401);
+ user={id:'123',admin:false};
+ assert.equal((await get()).status,403);
+ assert.equal(reads,0);
+ user.admin=true;
+ assert.equal((await get()).status,200);
+ assert.equal(reads,1);
+});

@@ -62,7 +62,7 @@
 
 ## `api/` — Vercel 関数とAPI転送
 
-- `api/[...path].ts` — VercelのAPI転送入口
+- `api/[...path].ts` — VercelのAPI転送入口と非公開報告のセッション・管理権限確認
 
 ## `api/account/` — アカウント用API
 
@@ -90,6 +90,11 @@
 - `cloudflare/auth/schema.sql` — 認証DBのテーブル定義
 - `cloudflare/auth/worker.mjs` — 認証・アカウント用Worker
 - `cloudflare/auth/wrangler.jsonc` — 認証Workerの設定
+
+## `cloudflare/feedback/` — 非公開の要望・バグ報告
+
+- `cloudflare/feedback/schema.sql` — 暗号文と一回限りの閲覧許可のD1定義
+- `cloudflare/feedback/worker.mjs` — 報告の検証、保存、復号と閲覧制御
 
 ## `cloudflare/stream-proxy/` — 動画配信の中継
 
@@ -175,6 +180,7 @@
 - `src/components/AddToPlaylistModal.tsx` — 再生リスト追加ダイアログ
 - `src/components/AdminActionHistory.tsx` — 管理操作履歴
 - `src/components/AdminPanel.tsx` — 管理画面
+- `src/components/Feedback.tsx` — 暗号化投稿フォームとマスター専用受信箱
 - `src/components/Announcements.tsx` — お知らせ
 - `src/components/Avatar.tsx` — ユーザー画像
 - `src/components/CategoryBar.tsx` — カテゴリ選択
@@ -281,6 +287,7 @@
 ## `tests/` — 自動テスト。各行は検証対象を示す
 
 - `tests/account-worker.test.mjs` — アカウントWorker
+- `tests/feedback.test.mjs` — 暗号化報告と閲覧権限の検証
 - `tests/api-availability.test.mjs` — API稼働判定
 - `tests/api-gateway.test.mjs` — APIゲートウェイ
 - `tests/api-pool.test.mjs` — APIプール

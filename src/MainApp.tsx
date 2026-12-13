@@ -1,3 +1,4 @@
+import {FeedbackForm} from "./components/Feedback";
 import DisplaySettings from './components/DisplaySettings';
 import Announcements from './components/Announcements';
 import {useDisplayPreferences} from './lib/displayPreferences';
@@ -1134,12 +1135,7 @@ export default function MainApp() {
               {view === 'home' && (
                 <details className="mx-3 my-2 rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-3 text-sm">
                   <summary className="cursor-pointer font-bold">バグ報告・機能の要望</summary>
-                  <form className="mt-3 grid gap-3" action="https://github.com/Xerox-Pro/XeroxYT-NTv7/issues/new" method="get" target="_blank" rel="noopener noreferrer">
-                    <label>件名<input className="mt-1 block w-full rounded-lg border bg-transparent p-2" required pattern=".*\S.*" maxLength={80} name="title" placeholder="例）ホームで動画が開けない" /></label>
-                    <label>内容<textarea className="mt-1 block w-full rounded-lg border bg-transparent p-2" required maxLength={500} rows={4} name="body" placeholder="発生した手順や、追加してほしい機能を書いてください。" /></label>
-                    <p>GitHubへのログインが必要です。次の画面で投稿すると公開されます。入力内容はURLにも含まれます。個人情報やパスワードは書かないでください。</p>
-                    <button className="justify-self-start rounded-lg bg-blue-700 px-4 py-2 font-bold text-white" type="submit">GitHubで投稿内容を確認 ↗</button>
-                  </form>
+                  {siteAccount ? <FeedbackForm/> : <p>ログインすると送信できます。</p>}
                 </details>
               )}
               {/* カテゴリーバー（ホーム ＆ 検索画面のみ） */}

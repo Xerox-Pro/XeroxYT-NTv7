@@ -18,12 +18,39 @@ const forwarded = [
 ];
 const realtimeTicketPath = '/api/account/realtime/ticket';
 
-export default async function handler(request: Request) {
+export default async function handler(request: Request): Promise<Response> {
   const startedAt = Date.now();
   // Keep the entire Edge invocation below its 25s first-response limit,
   // including health checks, request-body parsing and upstream retries.
   const deadline = startedAt + 18000;
   const url = new URL(request.url);
+  if (url.pathname === '/api/feedback') {
+    const deny = (status:number) => Response.json({error:'報告を処理できませんでした。'}, {status,headers:{'Cache-Control':'no-store'}});
+    const token=process.env.NT_FEEDBACK_TOKEN;
+    if(!token)return deny(503);
+    const post=request.method==='POST';
+    if(!post && request.method!=='GET')return deny(405);
+    if(post && (request.headers.get('origin')!==url.origin ||
+       request.headers.get('content-type')?.split(';')[0]!=='application/json'))return deny(403);
+    try {
+      const session = await handler(new Request(new URL('/api/account/session',url),{
+        headers:{cookie:request.headers.get('cookie')||'',origin:url.origin}
+      }));
+      if(!session.ok)return deny(session.status===401?401:503);
+      const {user}=await session.json();
+      if(!user?.id || user.banned || user.traffic_stopped)return deny(401);
+      if(!post && user.admin!==true)return deny(403);
+      const target=new URL('https://xeroxyt-ntv7-feedback.xeroxyt-secondary.workers.dev/reports');
+      if(!post && url.searchParams.has('before'))target.searchParams.set('before',url.searchParams.get('before')!);
+      const body=post?await request.text():undefined;
+      if(body && body.length>6000)return deny(413);
+      const response=await fetch(target,{method:request.method,redirect:'error',body,
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Sender':String(user.id)},
+        signal:AbortSignal.timeout(5000)});
+      if(!response.ok)return deny(response.status);
+      return Response.json(await response.json(),{status:response.status,headers:{'Cache-Control':'private, no-store'}});
+    }catch{return deny(503)}
+  }
   if (/^\/api\/(?:instagram|tiktok|x|x-public-post|social-browser)(?:\/|$)/i.test(url.pathname)) {
     return Response.json({error:'Not found'}, {status:404});
   }

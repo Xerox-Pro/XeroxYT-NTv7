@@ -1,3 +1,4 @@
+import {ReportInbox} from "./Feedback";
 import {apiFetch,getApiPreference,setApiPreference} from '../lib/apiTransport.mjs';
 import {Fragment,useCallback,useEffect,useRef,useState} from 'react';
 import {useSiteAccount} from './AccountGate';
@@ -232,74 +233,4 @@ export default function AdminPanel(){
  {view==='logs'&&<SystemLogPanel key={preferredApi} identity={account.username} initialMode={logMode} onSettingChange={refreshAudit} accounts={accountRows} selectedUserId={logUserId} onUserChange={setLogUserId}/>}
  {view==='reports'&&<ReportInbox/>}
  {view==='releases'&&<ReleaseStatus/>}</section>;
-}
-
-type PublicIssue = {
-  number: number;
-  title: string;
-  body: string | null;
-  state: 'open' | 'closed';
-  updated_at: string;
-  pull_request?: unknown;
-};
-
-const issueList = 'https://github.com/Xerox-Pro/XeroxYT-NTv7/issues';
-
-function ReportInbox() {
-  const [page, setPage] = useState(1);
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{items: PublicIssue[]; more: boolean}>();
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    setResult(undefined);
-    async function load() {
-      const response = await fetch(
-        'https://api.github.com/search/issues?q=repo%3AXerox-Pro%2FXeroxYT-NTv7+is%3Aissue&sort=updated&order=desc&per_page=20&page=' + page,
-        {credentials: 'omit', referrerPolicy: 'no-referrer',
-         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])}
-      );
-      if (!response.ok) throw new Error(String(response.status));
-      const {items: rows}: {items: PublicIssue[]} = await response.json();
-      if (!controller.signal.aborted) setResult({
-        items: rows.filter(row => !row.pull_request),
-        more: !!response.headers.get('link')?.includes('rel="next"')
-      });
-    }
-    load().catch(reason => {
-      if (!controller.signal.aborted) setError(['403','429'].includes(reason.message)
-        ? 'GitHubのアクセス制限中です。時間をおいて再試行してください。'
-        : '投稿を取得できませんでした。GitHubでも確認できます。');
-    });
-    return () => controller.abort();
-  }, [page, revision]);
-
-  const loading = !result && !error;
-  const button = 'rounded-lg border bg-white px-3 py-2 disabled:opacity-50';
-  return <section className="grid min-w-0 gap-3 text-sm" aria-label="要望・バグ報告">
-    <div className="flex flex-wrap items-center gap-3">
-      <h3 className="font-bold">公開された要望・バグ報告</h3>
-      <a className="text-blue-700 underline" href={issueList} target="_blank" rel="noopener noreferrer">GitHubで一覧を見る ↗</a>
-      <button className={button} disabled={loading} onClick={() => setRevision(n => n + 1)}>更新</button>
-    </div>
-    <p role="status">{loading ? '読み込み中…' : error || (result?.items.length
-      ? 'GitHub Issues ・ 更新日時順（日本時間）' : 'このページに投稿はありません。')}</p>
-    {result?.items.map(issue => <details key={issue.number} className="min-w-0 rounded-xl border bg-white p-4">
-      <summary className="cursor-pointer break-words">
-        <span className={issue.state === 'open' ? 'text-green-700' : 'text-purple-700'}>
-          {issue.state === 'open' ? 'オープン' : 'クローズ'}
-        </span> <strong>#{issue.number} {issue.title}</strong>
-        <span className="ml-2 text-xs text-gray-600">{accountDate.format(new Date(issue.updated_at))}</span>
-      </summary>
-      <p className="my-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{issue.body || '本文なし'}</p>
-      <a href={issueList + '/' + issue.number} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">コメントを確認・返信 ↗</a>
-    </details>)}
-    {(page > 1 || result?.more) && <div className="flex items-center gap-3">
-      <button className={button} disabled={loading || page === 1} onClick={() => setPage(n => n - 1)}>前へ</button>
-      {page} ページ
-      <button className={button} disabled={!result?.more} onClick={() => setPage(n => n + 1)}>次へ</button>
-    </div>}
-  </section>;
 }
