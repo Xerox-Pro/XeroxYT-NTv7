@@ -15,13 +15,12 @@ export default {
  async fetch(req,env) {
   const {pathname,searchParams}=new URL(req.url);
   const token=req.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-  const now=Date.now();
   if(!token) return json({},403);
   try {
    if(pathname==='/maintenance' && req.method==='POST') {
     // One-use capability issued by an authenticated Cloudflare D1 operator.
-    const grant=await env.DB.prepare('DELETE FROM ntv7_feedback_reads WHERE digest=? AND expires BETWEEN ? AND ? RETURNING digest')
-      .bind(await hash(token),now,now+120000).first();
+    const grant=await env.DB.prepare('DELETE FROM ntv7_feedback_reads WHERE digest=? AND expires BETWEEN unixepoch()*1000 AND (unixepoch()+120)*1000 RETURNING digest')
+      .bind(await hash(token)).first();
     if(!grant)return json({},403);
    } else if(pathname!=='/reports'||token!==env.TOKEN)return json({},403);
    const privateKey=await crypto.subtle.importKey('pkcs8',bytes(env.PRIVATE_KEY),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
@@ -32,8 +31,8 @@ export default {
     if(payload.length>6000)return json({},400);
     try{await open(JSON.parse(payload),privateKey)}catch{return json({},400)}
     const id=await hash(env.TOKEN+':'+sender);
-    const row=await env.DB.prepare('INSERT INTO ntv7_feedback(created,sender,envelope) SELECT ?,?,? WHERE (SELECT count(*) FROM ntv7_feedback WHERE sender=? AND created>?)<5 RETURNING id')
-      .bind(now,id,payload,id,now-3600000).first();
+    const row=await env.DB.prepare('INSERT INTO ntv7_feedback(created,sender,envelope) SELECT unixepoch()*1000,?,? WHERE (SELECT count(*) FROM ntv7_feedback WHERE sender=? AND created>unixepoch()*1000-3600000)<5 RETURNING id')
+      .bind(id,payload,id).first();
     return row?json({ok:true},201):json({},429);
    }
    if(pathname==='/reports'&&req.method!=='GET')return json({},405);

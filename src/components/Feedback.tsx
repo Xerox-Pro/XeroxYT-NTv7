@@ -1,6 +1,6 @@
 import {useState,useEffect,type FormEvent} from 'react';
 
-const publicKey='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArCEc0ALUMyK7UJY4+HTSp++l915NdhWmjQM14uia7ZQvvmjMF1/pVPQB6a8Z/4ZGjj9+tbzNyfY+c9awBhOeSJRZlrzqTEnlJb8BYDjjOxFApew/v+HsmPEW/eBw3c7UYi+X0KAqyNS+KF24q+H1fYmVPmwWQsEfcRqQZGKEkrk2kccj07OI2TF+cKBlrnG5KA/eA+12/NH1sKEZlvJdqyDH5qZEzYyrsUOpAmRW79KqQBP2iruS4ZEryKhEuCMGd4K35xiDIIyqzTplW2n2VeUR0rG2ug63La5CPmTGeFqV75UnLcUn+ozAWRoD56Lm1RDpiyS6+5ExWieB0wiROwIDAQAB';
+const publicKey='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo0jfUGPgqjoUnGKgVRg14G8p+qaD5GW5UHmKmQZu+EEHXnCgKhPS0R4SKf8sK5vtMtWef13Q9xDaT046ov/LPecnaJ0Htsugy711qAXeCZWJTsyw/PnJUzUGlDvZp/A/9aHd3KP7UK48eG5z2Lb3nBBcsdgcBRmHmCep1eTLhMekjjjrbM32IzN7UM53e1/4mqZRGgfyO6X2FrElkPpUWA7wglZVM/jbL8BJaWDsOAqSEdaRkYn4wqDbccAnbHY4Rg4NeukTT+I8nZf49G+KIIpcUlOj57zVMTWrv8/A03B4QHXeFxp/Hk/mjnZf0DAw1nc5OPkB/wTGTACRjLbV0QIDAQAB';
 const base64=(data:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(data)));
 
 export async function seal(content: {title:string;body:string;kind:string}) {
