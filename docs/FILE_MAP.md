@@ -62,6 +62,8 @@
 
 ## `api/` — Vercel 関数とAPI転送
 
+- `api/search.ts` — 認証済みの検索で取得元が拒否した場合の切り替え
+- `server/lib/publicSearch.mjs` — 公開検索結果の取得と表示用の変換
 - `api/[...path].ts` — VercelのAPI転送入口と非公開報告のセッション・管理権限確認
 
 ## `api/account/` — アカウント用API
