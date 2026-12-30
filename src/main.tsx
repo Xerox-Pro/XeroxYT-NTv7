@@ -7,7 +7,8 @@ import './index.css';
 import { initPWA } from './pwa';
 
 const gamesFrame = window.parent!==window && /^\/game-hub\/?$/.test(location.pathname)
-const shell=gamesFrame?'/game-hub':'/'
+const gamesPage = location.pathname === '/play/xeroxyt-nt2'
+const shell=gamesPage?'/play/xeroxyt-nt2':gamesFrame?'/game-hub':'/'
 const LAST_PAGE_KEY = 'xerox_last_page';
 const HISTORY_KEY = '__xerox_page';
 
@@ -40,7 +41,7 @@ function newEntry(to: To, state: unknown): Entry {
 }
 
 function initializeEntry(): Entry {
-  const address = gamesFrame?'/':window.location.pathname + window.location.search + window.location.hash;
+  const address = gamesFrame||gamesPage?'/':window.location.pathname + window.location.search + window.location.hash;
   let path = address;
   let entry = address === '/' ? readEntry() : null;
   if (!entry && address === '/'&&!gamesFrame) {
@@ -99,7 +100,7 @@ function CleanUrlRouter() {
   return <Router location={navigation.location} navigationType={navigation.action} navigator={navigator}><App /></Router>;
 }
 
-if (!gamesFrame) initPWA();
+if (!gamesFrame && !gamesPage) initPWA();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

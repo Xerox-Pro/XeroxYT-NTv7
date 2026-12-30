@@ -405,6 +405,7 @@ export default function Navbar({
       </AnimatePresence>
 
       <div className="navbar-brand flex items-center gap-4 shrink-0">
+        {window.location.pathname === '/play/xeroxyt-nt2' && <a href="/#games" className="text-lg" aria-label="ゲーム一覧に戻る" title="ゲーム一覧に戻る">←</a>}
         <button type="button" className="flex items-center gap-2 whitespace-nowrap font-bold" onClick={onHome} aria-label="XeroxYT-NT2のホーム">
           <img className="app-icon-light object-contain" src="/app-icons/youtube.png" width={48} height={32} alt=""/>
           <img className="app-icon-dark object-contain" src="/app-icons/youtube-dark.png" width={48} height={32} alt=""/>
