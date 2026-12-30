@@ -64,7 +64,7 @@
 
 - `api/search.ts` — 認証済みの検索で取得元が拒否した場合の切り替え
 - `server/lib/publicSearch.mjs` — 公開検索結果の取得と表示用の変換
-- `api/[...path].ts` — VercelのAPI転送入口と非公開報告のセッション・管理権限確認
+- `api/[...path].ts` — VercelのAPI転送、非公開報告の権限確認、Xerox Games 向けの一回限りのアカウント連携
 
 ## `api/account/` — アカウント用API
 
@@ -178,7 +178,8 @@
 
 ## `src/components/` — 画面とUI部品
 
-- `src/components/AccountGate.tsx` — ログインとゲスト利用の入口
+- `src/components/AccountGate.tsx` — Xerox Account のログインとゲスト利用の入口
+- `src/components/GamesLink.tsx` — Xerox Games の同意画面と小窓用の動画選択
 - `src/components/AddToPlaylistModal.tsx` — 再生リスト追加ダイアログ
 - `src/components/AdminActionHistory.tsx` — 管理操作履歴
 - `src/components/AdminPanel.tsx` — 管理画面

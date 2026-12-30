@@ -16,6 +16,21 @@ const forwarded = [
   "x-usage-token",
   "x-client-usage",
 ];
+// Server-only. Bind the assertion to a first-party browser challenge and to
+// one games origin. The NT/Aeria login cookie or bearer token stays here.
+const destinations=["https://xerox-games-omega.vercel.app","https://xeroxapp044.vercel.app"]
+async function issueXLink(target:string,nonce:string,sub:string,name:string) {
+ const secret=process.env.XEROX_GAMES_SIGNER_P256
+ if(!secret||!destinations.includes(target)||!/^[0-9a-f]{64}$/.test(nonce)||
+    !/^[A-Za-z0-9_-]{1,128}$/.test(sub)||!name||name.length>56)throw Error("link")
+ const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(secret),x=>x.charCodeAt(0)),{name:"ECDSA",namedCurve:"P-256"},false,["sign"])
+ const bytes=(v:Uint8Array)=>btoa(String.fromCharCode(...v)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")
+ const encode=(x:unknown)=>bytes(new TextEncoder().encode(JSON.stringify(x)))
+ const iat=Math.floor(Date.now()/1000)
+ const signing=encode({alg:"ES256",typ:"xg-link+jwt"})+"."+encode({iss:"yt",sub,name,aud:target,nonce,iat,exp:iat+60})
+ const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(signing))
+ return signing+"."+bytes(new Uint8Array(sig))
+}
 const realtimeTicketPath = '/api/account/realtime/ticket';
 
 export default async function handler(request: Request): Promise<Response> {
@@ -24,6 +39,24 @@ export default async function handler(request: Request): Promise<Response> {
   // including health checks, request-body parsing and upstream retries.
   const deadline = startedAt + 18000;
   const url = new URL(request.url);
+  if (url.pathname === '/api/account/xerox-grant') {
+  const reply=(v:object,status=200)=>Response.json(v,{status,headers:{"Cache-Control":"private, no-store"}})
+  if(request.method!=="POST"||request.headers.get("origin")!==url.origin||
+     request.headers.get("content-type")?.split(";")[0]!=="application/json"||
+     Number(request.headers.get("content-length")??0)>512)return reply({},403)
+  try{
+    const {target,nonce,expected}=await request.json()
+    if(!destinations.includes(target)||typeof nonce!=="string"||!/^[0-9a-f]{64}$/.test(nonce))return reply({},400)
+    const session=await handler(new Request(new URL('/api/account/session',url),{
+      headers:{cookie:request.headers.get('cookie')||'',origin:url.origin}
+    }))
+    if(!session.ok)return reply({},session.status===401?401:503)
+    const {user}=await session.json()
+    if(!user?.id||user.username!==expected||user.banned||user.traffic_stopped||!user.termsAccepted)
+      return reply({},403)
+    return reply({proof:await issueXLink(target,nonce,String(user.id),user.username)})
+  }catch{return reply({},503)}
+  }
   if (url.pathname === '/api/feedback') {
     const deny = (status:number) => Response.json({error:'報告を処理できませんでした。'}, {status,headers:{'Cache-Control':'no-store'}});
     const token=process.env.NT_FEEDBACK_TOKEN;
