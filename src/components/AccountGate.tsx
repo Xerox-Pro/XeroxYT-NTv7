@@ -142,7 +142,13 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (!background) setPhase('loading'); setMessage('');
     const epoch = authEpoch.current;
     try {
-      const remote = await api('/history');
+      const remote = await api('/history').catch(async error => {
+        if (error.status !== 401 || epoch !== authEpoch.current) throw error;
+        // Retry a transient history rejection only for the same verified account.
+        const { user: verified } = await api('/session');
+        if (epoch !== authEpoch.current || verified?.id !== u.id) throw error;
+        return api('/history');
+      });
       u = { ...u, termsAccepted: true, mode:remote.mode, monitoring:remote.monitoring };
       if (epoch !== authEpoch.current) return;
       const saved = active.current?.id === u.id ? cache.current : read<Cache | null>(accountKey(u.id), null);
@@ -324,6 +330,16 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (!skipSync&&cache.current.dirty) { await sync.current(); if (cache.current.dirty) { setMessage('履歴の同期が完了していません。端末内には保存されています。'); return; } }
     try { authEpoch.current++; await api('/logout', 'POST', {});serverAuthenticated.current=false; active.current = null; localStorage.removeItem(SESSION_HINT_KEY); setUser(null); setPhase('login'); setMessage(''); }
     catch { setMessage('ログアウトできませんでした。'); }
+  }
+  // SameSite=Lax sessions cannot be established inside a cross-site game frame.
+  if (phase === 'login' && window.parent !== window && /^\/game-hub\/?$/.test(location.pathname)) {
+    return <main className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-5">
+      <section className="max-w-sm text-center">
+        <h1 className="text-2xl font-bold">XeroxYT-NT2</h1>
+        <p className="my-5">ログイン情報を保存できるよう、別のタブで開いてください。ログイン後はそのまま動画を視聴できます。</p>
+        <a className="inline-block rounded-xl bg-blue-600 px-5 py-3" href="/" target="_blank" rel="noopener noreferrer">NT2 を開いてログイン</a>
+      </section>
+    </main>;
   }
   if (phase === 'checking') return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-5"><p role="status" className="text-sm text-gray-600">ログイン状態を確認しています…</p></main>;
   if (phase === 'ready' && user && serverAuthenticated.current) return <AccountContext.Provider value={{ username: user.username, ...(user.admin?{isMaster:true}:{}), logout }}><TermsGate key={user.id} alreadyAccepted={user.termsAccepted===true} onAccepted={()=>{if(active.current)void initialize(active.current,false,true);}} onLogout={()=>void logout(true)}><VisualModes initialMode={user.mode}/>{gamesIntent()?<GamesLink username={user.username}/>:children}{message && <div role="status" className="fixed top-16 right-4 z-[200] bg-gray-900 text-white text-xs p-3 rounded-xl max-w-xs shadow-lg">{message}{!serverAuthenticated.current&&<button type="button" className="block mt-2 underline" onClick={()=>{setPassword('');setPhase('login');setMessage('端末内のデータを保持したまま再接続します。');}}>再ログインして同期を再開</button>}</div>}</TermsGate></AccountContext.Provider>;

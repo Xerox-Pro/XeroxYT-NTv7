@@ -33,7 +33,7 @@ export default function PlayShelf(){
    <div className="xg-caption">
      <small>広告　·　Xerox Games</small>
      <strong>{title}</strong><p>{desc}</p>
-     <div><a href={games+"/?play="+slug} onClick={e=>{
+     <div><a href={games+"/play/"+slug} onClick={e=>{
        if(window.parent===window||location.pathname!=="/game-hub")return
        e.preventDefault()
        const parentUrl=document.referrer?new URL(document.referrer).origin:games
