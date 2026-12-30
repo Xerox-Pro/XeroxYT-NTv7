@@ -6,6 +6,8 @@ import App from './App.tsx';
 import './index.css';
 import { initPWA } from './pwa';
 
+const gamesFrame = window.parent!==window && /^\/game-hub\/?$/.test(location.pathname)
+const shell=gamesFrame?'/game-hub':'/'
 const LAST_PAGE_KEY = 'xerox_last_page';
 const HISTORY_KEY = '__xerox_page';
 
@@ -38,10 +40,10 @@ function newEntry(to: To, state: unknown): Entry {
 }
 
 function initializeEntry(): Entry {
-  const address = window.location.pathname + window.location.search + window.location.hash;
+  const address = gamesFrame?'/':window.location.pathname + window.location.search + window.location.hash;
   let path = address;
   let entry = address === '/' ? readEntry() : null;
-  if (!entry && address === '/') {
+  if (!entry && address === '/'&&!gamesFrame) {
     try {
       const saved = localStorage.getItem(LAST_PAGE_KEY);
       path = validPath(saved) ? saved : '/';
@@ -50,7 +52,7 @@ function initializeEntry(): Entry {
     }
   }
   if (!entry) entry = newEntry(path, null);
-  window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: entry }, '', '/');
+  window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: entry }, '', shell);
   return entry;
 }
 
@@ -70,12 +72,12 @@ function CleanUrlRouter() {
     go: (delta: number) => window.history.go(delta),
     push: (to: To, state?: unknown) => {
       const entry = newEntry(to, state);
-      window.history.pushState({ ...window.history.state, [HISTORY_KEY]: entry }, '', '/');
+      window.history.pushState({ ...window.history.state, [HISTORY_KEY]: entry }, '', shell);
       setNavigation({ action: NavigationType.Push, location: makeLocation(entry) });
     },
     replace: (to: To, state?: unknown) => {
       const entry = newEntry(to, state);
-      window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: entry }, '', '/');
+      window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: entry }, '', shell);
       setNavigation({ action: NavigationType.Replace, location: makeLocation(entry) });
     },
   }), []);
@@ -84,8 +86,8 @@ function CleanUrlRouter() {
     const onPopState = () => {
       const entry = readEntry();
       if (entry) {
-        if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
-          window.history.replaceState(window.history.state, '', '/');
+        if (window.location.pathname !== shell || window.location.search || window.location.hash) {
+          window.history.replaceState(window.history.state, '', shell);
         }
         setNavigation({ action: NavigationType.Pop, location: makeLocation(entry) });
       }
@@ -97,7 +99,7 @@ function CleanUrlRouter() {
   return <Router location={navigation.location} navigationType={navigation.action} navigator={navigator}><App /></Router>;
 }
 
-initPWA();
+if (!gamesFrame) initPWA();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

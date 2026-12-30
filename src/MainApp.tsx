@@ -28,6 +28,7 @@ import ShortsShelf, { ShortsContext, shortsQuery } from './components/ShortsShel
 import ShortsViewer from './components/ShortsViewer';
 import VideoSkeleton from './components/VideoSkeleton';
 import HomeSpotlight from './components/HomeSpotlight';
+import PlayShelf from './components/PlayShelf';
 import {findResumePosition} from './lib/playbackPosition.mjs';
 import TopProgressBar from './components/TopProgressBar';
 import VideoPlayer from './components/VideoPlayer';
@@ -1148,6 +1149,7 @@ export default function MainApp() {
 
           {showSpotlight && <HomeSpotlight recommended={featured} resume={resume} loading={loading}
             onPlay={video => { if (video.videoId) void handleVideoSelect(video.videoId, video); }}/>}
+          {view === 'home' && <PlayShelf/>}
           {/* ビュー分岐 */}
           {view === 'video' ? null : view === 'shorts' && displayPrefs.hideShorts ? (
             <div className="p-8 text-center"><p>ショートは表示設定で非表示になっています。</p><Link className="underline" to="/settings">設定を変更する</Link></div>
